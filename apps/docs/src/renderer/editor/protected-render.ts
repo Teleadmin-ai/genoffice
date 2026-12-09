@@ -34,6 +34,7 @@ import {
   shapePaths,
   shapeTextInsetsPx,
 } from './shape-svg'
+import { boxTurnDeg, shape3dCss, shape3dRender } from './shape-3d'
 import {
   pictureLayerDecls,
   runPictureCropDecls,
@@ -2496,14 +2497,22 @@ export function textboxBoxStyle(
   const insetRight = pad(box.insetRightPx ?? 9.6, geomInset?.r ?? 0)
   const insetBottom = pad(box.insetBottomPx ?? 4.8, geomInset?.b ?? 0)
   const insetLeft = pad(box.insetLeftPx ?? 9.6, geomInset?.l ?? 0)
+  // Format Shape > 3-D: the shaded faces replace the flat geometry; a camera
+  // that only turns the shape in its plane adds to its rotation instead
+  const shape3d = shape3dRender(box, boxW, boxH)
+  const fx3dCss = shape3d?.extrusion ? shape3dCss(shape3d.extrusion, boxW, boxH) : null
+  const rotDeg = boxTurnDeg(box)
   // a translucent solid fill rides along as an 8-digit hex (svg and css alike)
-  const fill =
-    box.fill && box.fillAlpha !== undefined
-      ? box.fill +
+  const baseFill = shape3d?.tintedFill ?? box.fill
+  const fill = fx3dCss
+    ? undefined
+    : baseFill && box.fillAlpha !== undefined
+      ? baseFill +
         Math.round(box.fillAlpha * 255)
           .toString(16)
           .padStart(2, '0')
-      : box.fill
+      : baseFill
+  const borderColor = fx3dCss ? undefined : box.borderColor
   // preset/custom geometry renders as an SVG background so the border follows
   // the outline (a clip-path would clip a CSS outline away with the box corners)
   // a picture drawn in a preset geometry (pic:spPr prstGeom) is the photo
@@ -2518,30 +2527,31 @@ export function textboxBoxStyle(
   const flipped = (box.flipH || box.flipV) && !isStraightLineKind(box.prst)
   const flipsWhole = flipped && !!box.fillImageDataUrl && box.paras.length === 0
   const mirror = flipped && !flipsWhole ? { h: box.flipH, v: box.flipV } : undefined
-  const geomCss = picClip
-    ? null
-    : box.pathData
-      ? custGeomBackgroundCss(
-          box.pathData,
-          boxW,
-          boxH,
-          fill,
-          box.borderColor,
-          box.borderWidthPx,
-          mirror,
-        )
-      : box.prst
-        ? shapeBackgroundCss(
-            box.prst,
+  const geomCss =
+    picClip || fx3dCss
+      ? null
+      : box.pathData
+        ? custGeomBackgroundCss(
+            box.pathData,
             boxW,
             boxH,
             fill,
-            box.borderColor,
-            { diag: box.lineDiag, vert: box.lineVert, flipH: box.flipH, flipV: box.flipV },
+            borderColor,
             box.borderWidthPx,
             mirror,
           )
-        : null
+        : box.prst
+          ? shapeBackgroundCss(
+              box.prst,
+              boxW,
+              boxH,
+              fill,
+              borderColor,
+              { diag: box.lineDiag, vert: box.lineVert, flipH: box.flipH, flipV: box.flipV },
+              box.borderWidthPx,
+              mirror,
+            )
+          : null
   const waStyle = box.wordArtId ? WORDART_CSS[box.wordArtId] : undefined
   // picture fill (photo boxes / a:blipFill): tiles repeat at natural size,
   // stretch fills cover the whole box. Document data, hence inline.
@@ -2554,7 +2564,7 @@ export function textboxBoxStyle(
   // the editor's chrome layer (.box-rotator) carries the rotation so the
   // selection handles turn with the box; the box itself stays unturned there
   const transforms = [
-    box.rotDeg && !opts?.editorChrome ? `rotate(${box.rotDeg}deg)` : '',
+    rotDeg && !opts?.editorChrome ? `rotate(${rotDeg}deg)` : '',
     flipsWhole && box.flipH ? 'scaleX(-1)' : '',
     flipsWhole && box.flipV ? 'scaleY(-1)' : '',
   ]
@@ -2564,9 +2574,10 @@ export function textboxBoxStyle(
   return [
     geomCss ?? '',
     !geomCss && fill ? `background-color:#${fill}` : '',
-    !geomCss && box.borderColor ? `border-color:#${box.borderColor}` : '',
-    !geomCss && box.borderColor ? `border-width:${box.borderWidthPx ?? 1}px` : '',
-    !geomCss && box.borderColor && box.borderDash ? `border-style:${box.borderDash}` : '',
+    !geomCss && borderColor ? `border-color:#${borderColor}` : '',
+    !geomCss && borderColor ? `border-width:${box.borderWidthPx ?? 1}px` : '',
+    !geomCss && borderColor && box.borderDash ? `border-style:${box.borderDash}` : '',
+    fx3dCss ?? '',
     fillImage,
     picClip ? `clip-path:path("${picClip}")` : '',
     // shape-style fontRef color: the box default, so runs carrying their own

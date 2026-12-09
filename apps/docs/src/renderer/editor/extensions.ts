@@ -252,6 +252,7 @@ import {
   wireChartEditing,
 } from './protected-render'
 import { isStraightLineKind } from './shape-svg'
+import { boxTurnDeg } from './shape-3d'
 import {
   BoldMark,
   CommentMark,
@@ -4898,7 +4899,8 @@ function shapeRotatorStyle(box: TextboxDisplay): string {
     if (box.behind) parts.push(`z-index:${Math.min(-1, -1000 + (box.z ?? 0))}`)
     else if (box.z !== undefined) parts.push(`z-index:${Math.max(1, 2 + box.z)}`)
   }
-  if (box.rotDeg) parts.push(`transform:rotate(${box.rotDeg}deg)`)
+  const turn = boxTurnDeg(box)
+  if (turn) parts.push(`transform:rotate(${turn}deg)`)
   return parts.join(';')
 }
 

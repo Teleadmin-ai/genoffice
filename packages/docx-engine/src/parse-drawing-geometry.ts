@@ -14,6 +14,7 @@ import type {
   TextReflection,
   TextShadow,
   TextboxDisplay,
+  TextboxScene3D,
   ThemeColors,
 } from './types'
 
@@ -227,6 +228,69 @@ export function colorNodeHex(
 }
 
 const COLOR_NODE_NAMES = ['a:srgbClr', 'a:schemeClr', 'a:sysClr', 'a:prstClr']
+
+/** an integer attribute, or the fallback when it is absent or not a finite number */
+function intAttr(node: XNode | undefined, name: string, fallback: number): number {
+  const v = parseInt(attrsOf(node ?? {})[name] ?? '', 10)
+  return Number.isFinite(v) ? v : fallback
+}
+
+/** a:rot lat/lon/rev of a camera or light rig */
+function rotOf(node: XNode | undefined): { lat: number; lon: number; rev: number } | undefined {
+  const rot = findChild(node ?? {}, 'a:rot')
+  if (!rot) return undefined
+  return { lat: intAttr(rot, 'lat', 0), lon: intAttr(rot, 'lon', 0), rev: intAttr(rot, 'rev', 0) }
+}
+
+/**
+ * The 3-D of a shape: a:scene3d (camera and light rig) and a:sp3d (depth,
+ * bevels, material, contour) of its wps:spPr. Undefined when the shape has no
+ * camera, which is how Word marks a flat shape. Same reading as Slides'
+ * parseScene3D (pptx-engine), so both apps draw one model.
+ */
+export function shapeScene3d(
+  spPr: XNode | undefined,
+  theme?: ThemeColors | null,
+): TextboxScene3D | undefined {
+  if (!spPr) return undefined
+  const scene = findChild(spPr, 'a:scene3d')
+  const camera = findChild(scene ?? {}, 'a:camera')
+  const cameraPreset = attrsOf(camera ?? {})['prst']
+  if (!camera || !cameraPreset) return undefined
+  const rig = findChild(scene ?? {}, 'a:lightRig')
+  const sp3d = findChild(spPr, 'a:sp3d')
+  const sp3dAttrs = attrsOf(sp3d ?? {})
+  const bevel = (node: XNode) => ({
+    wEmu: intAttr(node, 'w', 76200),
+    hEmu: intAttr(node, 'h', 76200),
+    preset: attrsOf(node)['prst'] || 'circle',
+  })
+  const bevelT = findChild(sp3d ?? {}, 'a:bevelT')
+  const bevelB = findChild(sp3d ?? {}, 'a:bevelB')
+  const extrusionColor = colorNodeHex(findChild(sp3d ?? {}, 'a:extrusionClr'), theme)
+  const contourColor = colorNodeHex(findChild(sp3d ?? {}, 'a:contourClr'), theme)
+  const contourW = intAttr(sp3d, 'contourW', 0)
+  const cameraRot = rotOf(camera)
+  const lightRot = rotOf(rig)
+  const rigAttrs = attrsOf(rig ?? {})
+  const out: TextboxScene3D = { cameraPreset }
+  if (cameraRot) out.cameraRot = cameraRot
+  if (attrsOf(camera)['fov'] !== undefined) out.cameraFov = intAttr(camera, 'fov', 0)
+  if (rigAttrs['rig']) out.lightRig = rigAttrs['rig']
+  if (rigAttrs['dir']) out.lightDir = rigAttrs['dir']
+  if (lightRot) out.lightRot = lightRot
+  if (sp3dAttrs['extrusionH'] !== undefined) out.extrusionEmu = intAttr(sp3d, 'extrusionH', 0)
+  if (sp3dAttrs['z'] !== undefined) out.zEmu = intAttr(sp3d, 'z', 0)
+  if (extrusionColor) out.extrusionColor = extrusionColor
+  if (sp3dAttrs['prstMaterial']) out.material = sp3dAttrs['prstMaterial']
+  if (bevelT) out.bevelTop = bevel(bevelT)
+  if (bevelB) out.bevelBottom = bevel(bevelB)
+  // a width with no colour is drawn black, as Word draws it; a colour with no
+  // width draws nothing but is kept
+  if (contourW > 0 || contourColor)
+    out.contour = { wEmu: contourW, color: contourColor ?? '000000' }
+  return out
+}
 
 /** a:alpha of a solid fill's color as 0..1; undefined when opaque or absent */
 export function solidFillAlpha(solidFill: XNode | undefined): number | undefined {

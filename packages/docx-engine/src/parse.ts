@@ -197,6 +197,7 @@ import {
   lineBoxOf,
   resolveAnchorPagePos,
   resolveAnchorPageYEmu,
+  shapeScene3d,
   sideMarginXEmu,
   topLevelDrawings,
   w14GlowOf,
@@ -3540,6 +3541,10 @@ function extractTextboxes(
       const rot = parseInt(attrsOf(xfrm ?? {})['rot'] ?? '', 10)
       if (Number.isFinite(rot) && rot !== 0) box.rotDeg = Math.round(rot / 60000)
       applyXfrmFlips(box, attrsOf(xfrm ?? {}))
+      // Format Shape > 3-D Format / 3-D Rotation (the shape's own; a theme
+      // effectRef's 3-D is not read yet)
+      const scene3d = shapeScene3d(spPr, ctx.themeColors)
+      if (scene3d) box.scene3d = scene3d
       const ext = findChild(xfrm ?? {}, 'a:ext')
       const cx = ext ? parseInt(attrsOf(ext)['cx'] ?? '', 10) : NaN
       if (Number.isFinite(cx) && cx > 0) box.widthPx = Math.round((cx * scaleX) / EMU_PER_PX)

@@ -2554,6 +2554,39 @@ export interface TextboxParaDisplay extends ParaFormat {
  * Display model of an anchored textbox. Text edits are patched back into the
  * original XML via patchTextboxParas; everything else saves byte-identical.
  */
+/**
+ * DrawingML 3-D of a Word shape (wps:spPr a:scene3d + a:sp3d), the same model
+ * Slides draws (pptx-render Scene3DProps). Colors are hex without '#'.
+ */
+export interface TextboxScene3D {
+  /** a:camera prst (ST_PresetCameraType) */
+  cameraPreset: string
+  /** a:camera a:rot: overrides the preset's angles, 60000ths of a degree */
+  cameraRot?: { lat: number; lon: number; rev: number }
+  /** a:camera fov, 60000ths of a degree */
+  cameraFov?: number
+  /** a:lightRig rig (ST_LightRigType) */
+  lightRig?: string
+  /** a:lightRig dir (tl/t/tr/l/r/bl/b/br) */
+  lightDir?: string
+  /** a:lightRig a:rot */
+  lightRot?: { lat: number; lon: number; rev: number }
+  /** a:sp3d extrusionH (EMU) */
+  extrusionEmu?: number
+  /** a:sp3d z (EMU) */
+  zEmu?: number
+  /** a:sp3d a:extrusionClr */
+  extrusionColor?: string
+  /** a:sp3d prstMaterial */
+  material?: string
+  /** a:sp3d a:bevelT (EMU; Word's defaults 76200 x 76200, circle) */
+  bevelTop?: { wEmu: number; hEmu: number; preset: string }
+  /** a:sp3d a:bevelB */
+  bevelBottom?: { wEmu: number; hEmu: number; preset: string }
+  /** a:sp3d contourW + a:contourClr */
+  contour?: { wEmu: number; color: string }
+}
+
 export interface TextboxDisplay {
   /** hex without '#' */
   fill?: string
@@ -2712,6 +2745,12 @@ export interface TextboxDisplay {
   bandBeside?: boolean
   /** rotation in degrees clockwise (a:xfrm rot / 60000) */
   rotDeg?: number
+  /**
+   * The shape's own a:scene3d + a:sp3d (3-D rotation, depth, bevel, material,
+   * lighting), display-only: the save path patches the drawing XML in place,
+   * so the file keeps its 3-D markup as written.
+   */
+  scene3d?: TextboxScene3D
   /** border width in CSS px (a:ln w) */
   borderWidthPx?: number
   /** dashed/dotted border (a:prstDash) */
