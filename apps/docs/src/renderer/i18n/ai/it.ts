@@ -199,6 +199,7 @@ export const it = {
   aiCmdToBody: '{count} voce/i di elenco riconvertita/e in testo normale',
   aiCmdImages: '{count} immagine/i aggiornata/e',
   aiCmdToc: 'Sommario inserito ({count} voci)',
+  aiCmdShapes3d: '3D aggiornato su {count} forma/e',
   aiCmdSkipped: ' ({count} blocco/i protetto/i ignorato/i)',
   aiStarterMindMap: 'Genera una mappa mentale di questo documento',
   aiMindMapBtn: 'Mappa mentale IA',

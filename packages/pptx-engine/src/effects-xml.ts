@@ -67,6 +67,8 @@ export interface Shape3dPatch {
   extrusionColor?: string | null
   /** <a:sp3d contourW> with <a:contourClr>; a width of 0 writes the colour alone; null removes both */
   contour?: { w: number; color: string } | null
+  /** <a:sp3d z> (EMU, Distance from ground; may be negative); null or 0 is on the ground */
+  z?: number | null
 }
 
 export const SHAPE_3D_KEYS = [
@@ -78,6 +80,7 @@ export const SHAPE_3D_KEYS = [
   'extrusion',
   'extrusionColor',
   'contour',
+  'z',
 ] as const
 
 export const has3dPatch = (p: Shape3dPatch): boolean =>
@@ -338,6 +341,10 @@ export function patch3dXml(
     const d = Math.max(0, Math.round(patch.extrusion ?? 0))
     open = setAttr(open, 'extrusionH', d ? String(d) : null)
   }
+  if (patch.z !== undefined) {
+    const z = Math.round(patch.z ?? 0)
+    open = setAttr(open, 'z', Number.isFinite(z) && z ? String(z) : null)
+  }
   if (patch.extrusionColor !== undefined) {
     if (patch.extrusionColor)
       kids.set(
@@ -447,6 +454,11 @@ export function patchScene3dModel(
   if (patch.extrusion !== undefined) {
     if (patch.extrusion) next.extrusionEmu = Math.max(0, Math.round(patch.extrusion))
     else delete next.extrusionEmu
+  }
+  if (patch.z !== undefined) {
+    const z = Math.round(patch.z ?? 0)
+    if (Number.isFinite(z) && z) next.zEmu = z
+    else delete next.zEmu
   }
   if (patch.extrusionColor !== undefined) {
     if (patch.extrusionColor) next.extrusionColor = patch.extrusionColor

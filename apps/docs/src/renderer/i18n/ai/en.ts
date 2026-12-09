@@ -193,6 +193,7 @@ export const en = {
   aiCmdToBody: 'Converted {count} list item(s) back to body text',
   aiCmdImages: 'Updated {count} image(s)',
   aiCmdToc: 'Inserted a table of contents ({count} entries)',
+  aiCmdShapes3d: 'Updated the 3-D of {count} shape(s)',
   aiCmdSkipped: ' ({count} protected block(s) skipped)',
   aiStarterMindMap: 'Generate a mind map of this document',
   aiMindMapBtn: 'AI Mind Map',

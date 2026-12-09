@@ -2,6 +2,20 @@
 
 Guidance for AI agents and human contributors working in this repo.
 
+## Review and test procedure (mandatory, before any push or PR hand-over)
+
+1. **Review your own full diff in a loop.** Read the whole diff of the
+   branch against its base, not just the last change. Fix every bug or
+   improvement you find as you go, each fix with a test that fails without
+   it. Any fix can bring a new bug, so after a fix the count starts over.
+2. **Stop only after three consecutive full reviews find nothing** to fix
+   or improve.
+3. **Then test, in this order:** the full test suites of every package the
+   diff touches, the CI checks (format, lint, typecheck, `check:*`), the
+   builds, and a run of the real app that exercises the change end to end.
+4. **Only then push** and hand the PR over. The maintainer does not review
+   the code; this procedure is the review.
+
 ## Theming rules (mandatory)
 
 The suite supports light / dark / system UI themes. The switching mechanism is a

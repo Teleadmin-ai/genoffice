@@ -601,6 +601,8 @@ import {
 } from './editor/eq-layout'
 import { FitTextDialog } from './components/FitTextDialog'
 import { ShapeSizeDialog } from './components/ShapeSizeDialog'
+import { Shape3dDialog } from './components/Shape3dDialog'
+import { selectedShape3d } from './editor/shape-3d-edit'
 import { TextEffectsDialog } from './components/TextEffectsDialog'
 import { pickAndInsertFile, type InsertFileNotes } from './editor/insert-file'
 import {
@@ -2059,6 +2061,7 @@ export function App() {
   const [showLinks, setShowLinks] = useState(false)
   const [showParagraphSpacing, setShowParagraphSpacing] = useState(false)
   const [showSizePosition, setShowSizePosition] = useState(false)
+  const [showShape3d, setShowShape3d] = useState(false)
   // Word's Focus: the page alone, still editable; Esc brings the window back
   const [focusMode, setFocusMode] = useState(false)
   useEffect(() => {
@@ -8999,6 +9002,7 @@ export function App() {
           setShowReduceFileSize(open)
         },
         sizePosition: setShowSizePosition,
+        shape3d: setShowShape3d,
         field: setShowInsertField,
         font: setShowFontDialog,
         paragraph: setShowParaDialog,
@@ -13349,6 +13353,23 @@ export function App() {
             onClose={() => setShowSizePosition(false)}
           />
         )}
+      {editor && showShape3d && selectedShape3d(editor) && (
+        <Shape3dDialog
+          current={selectedShape3d(editor)!.scene3d}
+          picture={!!selectedShape3d(editor)!.picture}
+          title={t('ribbonFx3dOptions').replace(/(?:\u2026|\.{3})$/, '')}
+          onApply={(edit) =>
+            runCommand(
+              'shape-3d',
+              JSON.stringify({
+                ...edit.patch,
+                ...(edit.flatText !== undefined ? { flatText: edit.flatText } : {}),
+              }),
+            )
+          }
+          onClose={() => setShowShape3d(false)}
+        />
+      )}
       {editor && showTextDirection && (
         <TextDirectionDialog
           context={textDirectionContext(

@@ -194,6 +194,7 @@ export const cs = {
   aiCmdToBody: 'Převedeno zpět na běžný text položek seznamu: {count}',
   aiCmdImages: 'Aktualizováno obrázků: {count}',
   aiCmdToc: 'Vložen obsah ({count} položek)',
+  aiCmdShapes3d: 'Aktualizovány prostorové efekty (tvarů: {count})',
   aiCmdSkipped: ' (přeskočeno {count} chráněných bloků)',
   aiStarterMindMap: 'Vytvořit myšlenkovou mapu tohoto dokumentu',
   aiMindMapBtn: 'Myšlenková mapa AI',

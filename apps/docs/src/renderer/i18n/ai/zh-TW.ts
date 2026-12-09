@@ -184,6 +184,7 @@ export const zhTW = {
   aiCmdToBody: '已將 {count} 個清單項目轉回內文',
   aiCmdImages: '已更新 {count} 張圖片',
   aiCmdToc: '已插入目錄({count} 個項目)',
+  aiCmdShapes3d: '已更新 {count} 個圖案的立體效果',
   aiCmdSkipped: '(略過 {count} 個受保護區塊)',
   aiStarterMindMap: '為這份文件產生心智圖',
   aiMindMapBtn: 'AI 心智圖',

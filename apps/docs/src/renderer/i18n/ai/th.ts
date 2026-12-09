@@ -190,6 +190,7 @@ export const th = {
   aiCmdToBody: 'แปลงรายการ {count} รายการกลับเป็นเนื้อความแล้ว',
   aiCmdImages: 'อัปเดตรูปภาพ {count} รูปแล้ว',
   aiCmdToc: 'แทรกสารบัญแล้ว ({count} รายการ)',
+  aiCmdShapes3d: 'อัปเดต 3 มิติของ {count} รูปร่างแล้ว',
   aiCmdSkipped: ' (ข้ามบล็อกที่ได้รับการป้องกัน {count} บล็อก)',
   aiStarterMindMap: 'สร้างแผนที่ความคิดของเอกสารนี้',
   aiMindMapBtn: 'แผนที่ความคิด AI',

@@ -191,6 +191,7 @@ export const tr = {
   aiCmdToBody: '{count} liste öğesi gövde metnine geri dönüştürüldü',
   aiCmdImages: '{count} resim güncellendi',
   aiCmdToc: 'İçindekiler tablosu eklendi ({count} girdi)',
+  aiCmdShapes3d: '{count} şeklin 3B ayarları güncellendi',
   aiCmdSkipped: ' ({count} korumalı blok atlandı)',
   aiStarterMindMap: 'Bu belgenin zihin haritasını oluştur',
   aiMindMapBtn: 'AI Zihin Haritası',

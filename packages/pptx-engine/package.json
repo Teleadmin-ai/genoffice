@@ -20,7 +20,8 @@
     "./anim-presets": "./src/anim-presets.ts",
     "./anim-behaviors": "./src/anim-behaviors.ts",
     "./background-promote": "./src/background-promote.ts",
-    "./chart-subkind": "./src/chart-subkind.ts"
+    "./chart-subkind": "./src/chart-subkind.ts",
+    "./effects-xml": "./src/effects-xml.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

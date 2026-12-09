@@ -197,7 +197,10 @@ import {
   lineBoxOf,
   resolveAnchorPagePos,
   resolveAnchorPageYEmu,
+  pictureScene3d,
+  shapeScene3d,
   sideMarginXEmu,
+  type StyleEffect3d,
   topLevelDrawings,
   w14GlowOf,
   w14ReflectionOf,
@@ -211,6 +214,7 @@ import {
   type GroupCtm,
   type ResolvedAnchorPos,
 } from './parse-drawing-geometry'
+import { singlePictureSpPr } from './shape-3d'
 import {
   IMAGE_RUN_CHILDREN,
   JC_ALIGN,
@@ -600,6 +604,7 @@ export async function parseDocx(
     noteNumFmts,
     compatibilityMode,
     themeColors: theme.colors,
+    themeEffect3d: theme.effect3d,
     themeFonts: theme.rFonts,
     mediaByRid,
     oleMathByRid,
@@ -937,6 +942,8 @@ interface BuildContext {
   noteNumFmts?: Map<string, string>
   /** live palette for w:themeColor resolution (built-in Office palette when the doc has no theme part) */
   themeColors?: ThemeColors | null
+  /** the 3-D of each theme effect style (a:effectStyleLst order), what a shape's a:effectRef idx - 1 picks */
+  themeEffect3d?: ReadonlyArray<StyleEffect3d | null>
   /** theme font scheme for w:asciiTheme/... resolution */
   themeFonts?: ThemeFonts | null
   /** pre-resolved a:blip rId -> data/external URL for pictures inside w:tbl (extractCell is sync, media reads are async) */
@@ -3540,6 +3547,22 @@ function extractTextboxes(
       const rot = parseInt(attrsOf(xfrm ?? {})['rot'] ?? '', 10)
       if (Number.isFinite(rot) && rot !== 0) box.rotDeg = Math.round(rot / 60000)
       applyXfrmFlips(box, attrsOf(xfrm ?? {}))
+      // Format Shape > 3-D Format / 3-D Rotation: the shape's own, else its
+      // theme effect style's (wps:style a:effectRef, 1-based into effectStyleLst)
+      const effectRef = findChild(findChild(shape, 'wps:style') ?? {}, 'a:effectRef')
+      const effectIdx = parseInt(attrsOf(effectRef ?? {})['idx'] ?? '0', 10) || 0
+      const styleEffect = effectIdx > 0 ? ctx.themeEffect3d?.[effectIdx - 1] : undefined
+      const scene3d = shapeScene3d(
+        spPr,
+        ctx.themeColors,
+        styleEffect
+          ? { effect: styleEffect, phClr: colorNodeHex(effectRef, ctx.themeColors) }
+          : undefined,
+        findChild(shape, 'wps:bodyPr'),
+      )
+      if (scene3d) box.scene3d = scene3d
+      // a style with either part of its own shows through what the shape leaves unsaid
+      if (styleEffect) box.themeEffect3d = true
       const ext = findChild(xfrm ?? {}, 'a:ext')
       const cx = ext ? parseInt(attrsOf(ext)['cx'] ?? '', 10) : NaN
       if (Number.isFinite(cx) && cx > 0) box.widthPx = Math.round((cx * scaleX) / EMU_PER_PX)
@@ -3976,6 +3999,9 @@ function extractTextboxes(
       }
       if (Number.isFinite(rot) && rot !== 0) box.rotDeg = Math.round(rot / 60000)
       applyXfrmFlips(box, attrsOf(xfrm ?? {}))
+      // Format Picture > 3-D, drawn like a picture-filled shape's
+      const scene3d = shapeScene3d(findChild(node, 'pic:spPr'), ctx.themeColors)
+      if (scene3d) box.scene3d = scene3d
       if (ctm) {
         const off = attrsOf(findChild(xfrm ?? {}, 'a:off') ?? {})
         const x = parseInt(off['x'] ?? '', 10)
@@ -4071,6 +4097,11 @@ function extractTextboxes(
         // Word clips the photo to its preset geometry (rounded, flowchart...)
         const picPrst = /<a:prstGeom\b[^>]*\bprst="([^"]+)"/.exec(picSpPr)?.[1]
         if (picPrst && picPrst !== 'rect') box.prst = picPrst
+        // Format Picture > 3-D, drawn like a picture-filled shape's
+        const scene3d = pictureScene3d(frag, ctx.themeColors)
+        if (scene3d) box.scene3d = scene3d
+        // a group's pictures (drawn as its members) leave the box no one pic:spPr to write into
+        if (!singlePictureSpPr(frag)) box.no3d = true
         applyAnchor(box, meta, pagePos)
         out.push(box)
       }
@@ -5726,6 +5757,9 @@ function buildRun(
         if (cy > 0) image.heightPx = emuToPx(cy)
         const border = picBorderOf(drawingXml)
         if (border) image.border = border
+        // a picture group's members are drawn as its layers, flat
+        const scene3d = layers ? undefined : pictureScene3d(drawingXml, theme)
+        if (scene3d) image.scene3d = scene3d
         const xf = picTransformOf(drawingXml)
         if (xf.rotDeg !== undefined) image.rotDeg = xf.rotDeg
         if (xf.flipH) image.flipH = true
@@ -7066,6 +7100,7 @@ async function hfImages(
   partPath: string,
   partXml: string,
   paras?: HfParagraph[],
+  theme?: ThemeColors | null,
 ): Promise<HfImage[]> {
   if (
     !partXml.includes('<a:blip') &&
@@ -7174,6 +7209,8 @@ async function hfImages(
       }
       if (crop.l || crop.t || crop.r || crop.b) image.crop = crop
     }
+    const scene3d = pictureScene3d(frag, theme)
+    if (scene3d) image.scene3d = scene3d
     if (/<wp:anchor[\s>]/.test(frag)) {
       image.floating = true
       const z = stackOf(frag)
@@ -8179,7 +8216,10 @@ async function readHeaderFooterPart(
     themeFonts,
     resolver,
   )
-  const images = bindHfImageAnchors(await hfImages(zip, path, xml, content.paras), content.paras)
+  const images = bindHfImageAnchors(
+    await hfImages(zip, path, xml, content.paras, theme),
+    content.paras,
+  )
   return images.length > 0 ? { ...content, images } : content
 }
 
@@ -8218,7 +8258,10 @@ async function parseAllHfParts(
       themeFonts,
       resolver,
     )
-    const images = bindHfImageAnchors(await hfImages(zip, path, xml, content.paras), content.paras)
+    const images = bindHfImageAnchors(
+      await hfImages(zip, path, xml, content.paras, theme),
+      content.paras,
+    )
     // a drawing dropped with a tracked deletion would shift the ordinals the save counts
     const linked =
       xml === raw && /\br:link\s*=/.test(xml)
@@ -9094,6 +9137,8 @@ async function parseTheme(zip: JSZip): Promise<{
   rFonts: ThemeFonts
   /** w:themeFontLang of a document with no theme part */
   lang?: Pick<ThemeFonts, 'eaLang' | 'bidiLang'>
+  /** the 3-D of each a:effectStyle, in order (null: the style has none) */
+  effect3d: Array<StyleEffect3d | null>
 }> {
   // no theme part: Word still resolves schemeClr/themeColor references
   // against the built-in Office palette, so a missing part must not null out
@@ -9107,7 +9152,20 @@ async function parseTheme(zip: JSZip): Promise<{
   if (bidiLang) rFonts.bidiLang = bidiLang
   const colors = xml ? readThemeColors(xml) : { ...DEFAULT_THEME_COLORS }
   const lang = !fonts && (eaLang || bidiLang) ? { eaLang, bidiLang } : undefined
-  return { fonts, colors, rFonts, ...(lang ? { lang } : {}) }
+  return { fonts, colors, rFonts, ...(lang ? { lang } : {}), effect3d: themeEffect3dOf(xml) }
+}
+
+/** a theme's a:effectStyleLst read for the 3-D of each style (a shape's a:effectRef picks one) */
+function themeEffect3dOf(themeXml: string | undefined): Array<StyleEffect3d | null> {
+  const lst =
+    themeXml && /<a:effectStyleLst\b[^>]*>[\s\S]*?<\/a:effectStyleLst>/.exec(themeXml)?.[0]
+  if (!lst || !/<a:(?:scene3d|sp3d)\b/.test(lst)) return []
+  const root = (xmlParser.parse(lst) as XNode[]).find((n) => nameOf(n) === 'a:effectStyleLst')
+  return findChildren(root ?? {}, 'a:effectStyle').map((style) => {
+    const scene3d = findChild(style, 'a:scene3d')
+    const sp3d = findChild(style, 'a:sp3d')
+    return scene3d || sp3d ? { ...(scene3d ? { scene3d } : {}), ...(sp3d ? { sp3d } : {}) } : null
+  })
 }
 
 /** settings.xml w:themeFontLang w:eastAsia / w:bidi */
@@ -9170,6 +9228,7 @@ type ImageMeta = Pick<
   | 'imageEffects'
   | 'imageFillRect'
   | 'imageBorder'
+  | 'imageScene3d'
 > & {
   /** wp:anchor allowOverlap="0": Word displaces the object out of a colliding anchor's box */
   imageNoOverlap?: boolean
@@ -9477,6 +9536,8 @@ function imageMeta(xml: string, ctx?: BuildContext): ImageMeta {
   if (descr) meta.imageAlt = decodeEntities(descr)
   const border = picBorderOf(xml)
   if (border) meta.imageBorder = border
+  const scene3d = pictureScene3d(xml, ctx?.themeColors)
+  if (scene3d) meta.imageScene3d = scene3d
   // source crop (a:srcRect) and fill placement (a:stretch/a:fillRect): applied
   // by the renderer as an overflow-hidden window over a scaled/offset image
   const srcRect = /<a:srcRect\s[^>]*\/>/.exec(xml)?.[0]

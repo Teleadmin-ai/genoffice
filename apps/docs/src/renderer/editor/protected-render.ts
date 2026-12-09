@@ -34,6 +34,7 @@ import {
   shapePaths,
   shapeTextInsetsPx,
 } from './shape-svg'
+import { boxTurnDeg, mirroredWarp, shape3dCss, shape3dRender, warpCss } from './shape-3d'
 import {
   pictureLayerDecls,
   runPictureCropDecls,
@@ -2496,52 +2497,72 @@ export function textboxBoxStyle(
   const insetRight = pad(box.insetRightPx ?? 9.6, geomInset?.r ?? 0)
   const insetBottom = pad(box.insetBottomPx ?? 4.8, geomInset?.b ?? 0)
   const insetLeft = pad(box.insetLeftPx ?? 9.6, geomInset?.l ?? 0)
+  // Format Shape > 3-D: the shaded faces replace the flat geometry; a camera
+  // that only turns the shape in its plane adds to its rotation instead
+  const shape3d = shape3dRender(box, boxW, boxH)
+  // a:xfrm flipH / flipV: the outline is mirrored and the text stays upright,
+  // as in Word. A picture can only turn over with its whole box, so a picture
+  // box without text is mirrored whole, under 3-D through the face's map.
+  // A straight line's flips pick its ends
+  const flipped = (box.flipH || box.flipV) && !isStraightLineKind(box.prst)
+  const flipsWhole = flipped && !!box.fillImageDataUrl && box.paras.length === 0
+  const warp =
+    flipsWhole && shape3d?.extrusion
+      ? mirroredWarp(shape3d.warp, !!box.flipH, !!box.flipV, boxW, boxH)
+      : shape3d?.warp
+  const fx3dCss = shape3d?.extrusion
+    ? shape3dCss(shape3d.extrusion, boxW, boxH, warp, { pictureFront: !!shape3d.pictureFront })
+    : null
+  // the face's map, once its faces could be drawn through it
+  const warpTransform = warp && fx3dCss ? warpCss(warp, boxW, boxH) : ''
+  const rotDeg = boxTurnDeg(box)
   // a translucent solid fill rides along as an 8-digit hex (svg and css alike)
-  const fill =
-    box.fill && box.fillAlpha !== undefined
-      ? box.fill +
+  const baseFill = shape3d?.tintedFill ?? box.fill
+  const fill = fx3dCss
+    ? undefined
+    : baseFill && box.fillAlpha !== undefined
+      ? baseFill +
         Math.round(box.fillAlpha * 255)
           .toString(16)
           .padStart(2, '0')
-      : box.fill
+      : baseFill
+  const borderColor = fx3dCss ? undefined : box.borderColor
   // preset/custom geometry renders as an SVG background so the border follows
   // the outline (a clip-path would clip a CSS outline away with the box corners)
   // a picture drawn in a preset geometry (pic:spPr prstGeom) is the photo
-  // clipped to the outline, not a shape under a rectangular photo
+  // clipped to the outline, not a shape under a rectangular photo. In 3-D
+  // (a rectangle: shape3dRender leaves other outlines flat) the clip would cut
+  // away the faces drawn past the box, and the front is the box itself
   const picClip =
-    box.fillImageDataUrl && box.prst && !box.pathData
+    box.fillImageDataUrl && box.prst && !box.pathData && !fx3dCss
       ? (shapePaths(box.prst, boxW, boxH)?.main ?? null)
       : null
-  // a:xfrm flipH / flipV: the outline is mirrored and the text stays upright,
-  // as in Word. A picture can only turn over with its whole box, so a picture
-  // box without text is mirrored whole. A straight line's flips pick its ends
-  const flipped = (box.flipH || box.flipV) && !isStraightLineKind(box.prst)
-  const flipsWhole = flipped && !!box.fillImageDataUrl && box.paras.length === 0
   const mirror = flipped && !flipsWhole ? { h: box.flipH, v: box.flipV } : undefined
-  const geomCss = picClip
-    ? null
-    : box.pathData
-      ? custGeomBackgroundCss(
-          box.pathData,
-          boxW,
-          boxH,
-          fill,
-          box.borderColor,
-          box.borderWidthPx,
-          mirror,
-        )
-      : box.prst
-        ? shapeBackgroundCss(
-            box.prst,
+  const geomCss =
+    picClip || fx3dCss
+      ? null
+      : box.pathData
+        ? custGeomBackgroundCss(
+            box.pathData,
             boxW,
             boxH,
             fill,
-            box.borderColor,
-            { diag: box.lineDiag, vert: box.lineVert, flipH: box.flipH, flipV: box.flipV },
+            borderColor,
             box.borderWidthPx,
             mirror,
           )
-        : null
+        : box.prst
+          ? shapeBackgroundCss(
+              box.prst,
+              boxW,
+              boxH,
+              fill,
+              borderColor,
+              { diag: box.lineDiag, vert: box.lineVert, flipH: box.flipH, flipV: box.flipV },
+              box.borderWidthPx,
+              mirror,
+            )
+          : null
   const waStyle = box.wordArtId ? WORDART_CSS[box.wordArtId] : undefined
   // picture fill (photo boxes / a:blipFill): tiles repeat at natural size,
   // stretch fills cover the whole box. Document data, hence inline.
@@ -2554,9 +2575,11 @@ export function textboxBoxStyle(
   // the editor's chrome layer (.box-rotator) carries the rotation so the
   // selection handles turn with the box; the box itself stays unturned there
   const transforms = [
-    box.rotDeg && !opts?.editorChrome ? `rotate(${box.rotDeg}deg)` : '',
-    flipsWhole && box.flipH ? 'scaleX(-1)' : '',
-    flipsWhole && box.flipV ? 'scaleY(-1)' : '',
+    rotDeg && !opts?.editorChrome ? `rotate(${rotDeg}deg)` : '',
+    // under 3-D the face's map carries the mirror
+    warpTransform,
+    flipsWhole && !warpTransform && box.flipH ? 'scaleX(-1)' : '',
+    flipsWhole && !warpTransform && box.flipV ? 'scaleY(-1)' : '',
   ]
   // the float slot normally lives on the box; in the editor's chrome the
   // rotator mirrors it and the box goes static inside (see textboxFloatPlacement)
@@ -2564,9 +2587,10 @@ export function textboxBoxStyle(
   return [
     geomCss ?? '',
     !geomCss && fill ? `background-color:#${fill}` : '',
-    !geomCss && box.borderColor ? `border-color:#${box.borderColor}` : '',
-    !geomCss && box.borderColor ? `border-width:${box.borderWidthPx ?? 1}px` : '',
-    !geomCss && box.borderColor && box.borderDash ? `border-style:${box.borderDash}` : '',
+    !geomCss && borderColor ? `border-color:#${borderColor}` : '',
+    !geomCss && borderColor ? `border-width:${box.borderWidthPx ?? 1}px` : '',
+    !geomCss && borderColor && box.borderDash ? `border-style:${box.borderDash}` : '',
+    fx3dCss ?? '',
     fillImage,
     picClip ? `clip-path:path("${picClip}")` : '',
     // shape-style fontRef color: the box default, so runs carrying their own

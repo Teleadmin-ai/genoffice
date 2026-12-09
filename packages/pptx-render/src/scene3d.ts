@@ -967,6 +967,35 @@ export function flatCameraMirror(
 }
 
 /**
+ * The angles a camera preset turns the shape by, as an a:rot would state them
+ * (60000ths of a degree): what Format Shape's X / Y / Z Rotation boxes show
+ * for a preset with no rotation of its own. Null for an unknown preset.
+ */
+export function cameraPresetRot(prst: string): { lat: number; lon: number; rev: number } | null {
+  const preset = CAMERA_PRESETS[prst]
+  if (!preset) return null
+  const angle = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 60000) % 21600000
+  return { lat: angle(preset.rx), lon: angle(preset.ry), rev: angle(preset.rz) }
+}
+
+/** whether a camera preset has perspective (its field of view can be set) */
+export function cameraIsPerspective(prst: string): boolean {
+  const preset = CAMERA_PRESETS[prst]
+  return !!preset && !preset.parallel
+}
+
+/**
+ * A perspective preset's own field of view in degrees, to a tenth: what Format
+ * Shape's Perspective box shows when the file sets no fov (45° for most, 80°
+ * for the heroic extremes). Null for a parallel or unknown preset.
+ */
+export function cameraPresetFov(prst: string): number | null {
+  const preset = CAMERA_PRESETS[prst]
+  if (!preset || preset.parallel || !(preset.vz > 0)) return null
+  return Math.round(((2 * Math.atan(EYE_AT_UNIT_TAN / preset.vz) * 180) / Math.PI) * 10) / 10
+}
+
+/**
  * Where the camera puts a flat plane, as a 2x2 map about its centre: a point (x, y)
  * lands on (a·x + c·y, b·x + d·y). Exact for parallel cameras; a perspective camera's
  * foreshortening is left out. Null when the plane stays as it is.

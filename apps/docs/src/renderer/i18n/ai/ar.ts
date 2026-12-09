@@ -190,6 +190,7 @@ export const ar = {
   aiCmdToBody: 'تمت إعادة {count} عنصر قائمة إلى النص الأساسي',
   aiCmdImages: 'تم تحديث {count} صورة',
   aiCmdToc: 'تم إدراج جدول محتويات ({count} إدخالًا)',
+  aiCmdShapes3d: 'تم تحديث التأثيرات ثلاثية الأبعاد لـ {count} شكل',
   aiCmdSkipped: ' (تم تخطي {count} كتلة محمية)',
   aiStarterMindMap: 'إنشاء خريطة ذهنية لهذا المستند',
   aiMindMapBtn: 'خريطة ذهنية بالذكاء الاصطناعي',

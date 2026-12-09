@@ -521,6 +521,8 @@ export interface Run {
     noOverlap?: boolean
     /** picture outline (pic:spPr a:ln solid fill, display-only) */
     border?: { color: string; widthPt: number }
+    /** Format Picture > 3-D Format / 3-D Rotation (pic:spPr a:scene3d + a:sp3d) */
+    scene3d?: TextboxScene3D
     /** wp:positionV relativeFrom="line" align="center": the floating picture
      *  centers on its anchor line instead of hanging below it (display-only) */
     lineCenterV?: boolean
@@ -1487,6 +1489,8 @@ export interface HfImage {
   anchorPara?: number
   /** source crop (a:srcRect) as fractions of the source picture (display-only) */
   crop?: { l: number; t: number; r: number; b: number }
+  /** Format Picture > 3-D (pic:spPr a:scene3d + a:sp3d), display-only */
+  scene3d?: TextboxScene3D
   /** ordinal of its <w:drawing> in the part XML: set on single-picture anchors,
    *  the ones the strip can move and resize (HeaderFooter.pictureEdits keys) */
   drawing?: number
@@ -2218,6 +2222,8 @@ export interface NewImage {
   /** mirror flips (a:xfrm flipH/flipV) */
   flipH?: boolean
   flipV?: boolean
+  /** Format Picture > 3-D Format / 3-D Rotation, written into the picture's pic:spPr */
+  scene3d?: TextboxScene3D
 }
 
 export type BlockType = 'paragraph' | 'heading' | 'listItem' | 'table' | 'image' | 'passthrough'
@@ -2400,6 +2406,8 @@ export interface Block {
   imageLink?: string
   /** picture outline (pic:spPr a:ln solid fill; display-only, like crop) */
   imageBorder?: { color: string; widthPt: number }
+  /** Format Picture > 3-D Format / 3-D Rotation (pic:spPr a:scene3d + a:sp3d) */
+  imageScene3d?: TextboxScene3D
   /** editable structure (type === 'table'); untouched original XML still saves byte-identically */
   table?: TableModel
   /** display-only rendering for field passthrough paragraphs (TOC lines etc.) */
@@ -2548,6 +2556,47 @@ export interface TextboxParaDisplay extends ParaFormat {
   pPrChangeOld?: ParaFormat
   /** set by the editor's accept / reject; the save applies it to the block XML */
   pPrResolved?: 'accept' | 'reject'
+}
+
+/**
+ * DrawingML 3-D of a Word shape (wps:spPr a:scene3d + a:sp3d), the same model
+ * Slides draws (pptx-render Scene3DProps). Colors are hex without '#'.
+ */
+export interface TextboxScene3D {
+  /** a:camera prst (ST_PresetCameraType) */
+  cameraPreset: string
+  /** a:camera a:rot: overrides the preset's angles, 60000ths of a degree */
+  cameraRot?: { lat: number; lon: number; rev: number }
+  /** a:camera fov, 60000ths of a degree */
+  cameraFov?: number
+  /** a:lightRig rig (ST_LightRigType) */
+  lightRig?: string
+  /** a:lightRig dir (tl/t/tr/l/r/bl/b/br) */
+  lightDir?: string
+  /** a:lightRig a:rot */
+  lightRot?: { lat: number; lon: number; rev: number }
+  /** a:sp3d extrusionH (EMU) */
+  extrusionEmu?: number
+  /** a:sp3d z (EMU) */
+  zEmu?: number
+  /** a:sp3d a:extrusionClr */
+  extrusionColor?: string
+  /** a:sp3d prstMaterial */
+  material?: string
+  /** a:sp3d a:bevelT (EMU; Word's defaults 76200 x 76200, circle) */
+  bevelTop?: { wEmu: number; hEmu: number; preset: string }
+  /** a:sp3d a:bevelB */
+  bevelBottom?: { wEmu: number; hEmu: number; preset: string }
+  /** a:sp3d contourW + a:contourClr */
+  contour?: { wEmu: number; color: string }
+  /** wps:bodyPr a:flatTx: Keep text flat, the text stays out of the 3-D rotation */
+  flatText?: true
+  /**
+   * Some of it comes from the theme effect style the shape refers to
+   * (wps:style a:effectRef), not from its own wps:spPr: a change has to write
+   * the whole 3-D into the shape, and taking it off has to say so explicitly.
+   */
+  themed?: true
 }
 
 /**
@@ -2712,6 +2761,23 @@ export interface TextboxDisplay {
   bandBeside?: boolean
   /** rotation in degrees clockwise (a:xfrm rot / 60000) */
   rotDeg?: number
+  /**
+   * Format Shape > 3-D Format and 3-D Rotation: the shape's a:scene3d + a:sp3d
+   * (camera, light rig, depth, bevels, material, contour), its theme effect
+   * style's where it has none of its own. The save rewrites only the parts that
+   * changed (shape3dPatchOf), so untouched 3-D markup keeps its bytes.
+   */
+  scene3d?: TextboxScene3D
+  /**
+   * The theme effect style the shape refers to is 3-D: taking the 3-D off has
+   * to write a flat scene into the shape, or the style's would show again.
+   */
+  themeEffect3d?: true
+  /**
+   * A picture box whose drawing has no one picture of its own to write
+   * Format Picture > 3-D into (a group of pictures): its 3-D is not editable.
+   */
+  no3d?: true
   /** border width in CSS px (a:ln w) */
   borderWidthPx?: number
   /** dashed/dotted border (a:prstDash) */

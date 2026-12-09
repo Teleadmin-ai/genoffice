@@ -60,7 +60,9 @@ import { fromHfParagraph, toStyleRecord } from '../editor/para-layout-spec'
 import { hfEditablePara, mountHfEditor, type HfEditorHandle } from '../editor/hf-editor'
 import { dkStyleProps } from '../editor/dark-page'
 import { INLINE_RULE_CLASS, inlineRuleStyle } from '../editor/inline-rule'
-import { runPictureCropStyle } from '../editor/image-rotation'
+import { runPictureCrop, runPictureCropStyle } from '../editor/image-rotation'
+import { picture3dStyle, type Picture3dStyle } from '../editor/shape-3d'
+import { declsToStyle } from '../editor/run-typography'
 import { textColorValue } from '../editor/text-color'
 import { declStyle, textFillDecls } from '../editor/text-effects'
 import { textOutlineCssValue } from '../editor/text-outline'
@@ -319,10 +321,13 @@ export function HeaderFooterArea({
                 src={img.dataUrl}
                 alt=""
                 draggable={false}
-                style={{
-                  ...(img.widthPx ? { width: img.widthPx } : {}),
-                  ...(img.heightPx ? { height: img.heightPx } : {}),
-                }}
+                style={with3d(
+                  {
+                    ...(img.widthPx ? { width: img.widthPx } : {}),
+                    ...(img.heightPx ? { height: img.heightPx } : {}),
+                  },
+                  hfPicture3d(img),
+                )}
               />
             ))}
         </div>
@@ -363,6 +368,38 @@ export function hfEditorSlot(paras: HfParagraph[]): number {
   return i === -1 ? paras.length : i
 }
 
+/**
+ * Format Picture > 3-D on a strip picture, drawn as in the body
+ * (picture3dStyle): the picture becomes the background of its box, crop
+ * included, under the faces. `runCrop`: the crop a picture in a line of text
+ * keeps in its xml.
+ */
+function hfPicture3d(
+  img: Pick<HfImage, 'dataUrl' | 'widthPx' | 'heightPx' | 'scene3d' | 'crop'>,
+  runCrop?: HfImage['crop'] | null,
+): Picture3dStyle | null {
+  return img.widthPx && img.heightPx
+    ? picture3dStyle({
+        src: img.dataUrl,
+        widthPx: img.widthPx,
+        heightPx: img.heightPx,
+        scene3d: img.scene3d,
+        crop: img.crop ?? runCrop,
+      })
+    : null
+}
+
+/** a strip picture's style with its 3-D: what places it turns it first, then the front's map */
+function with3d(style: React.CSSProperties, fx3d: Picture3dStyle | null): React.CSSProperties {
+  if (!fx3d) return style
+  const transform = [style.transform, ...fx3d.transform].filter(Boolean).join(' ')
+  return {
+    ...style,
+    ...(fx3d.decls.length ? declsToStyle(fx3d.decls) : {}),
+    ...(transform ? { transform } : {}),
+  }
+}
+
 export function HfContent({
   kind,
   paras,
@@ -386,6 +423,29 @@ export function HfContent({
     ...(spacing[i].top ? { marginTop: `${spacing[i].top}px` } : {}),
     ...(spacing[i].bottom ? { marginBottom: `${spacing[i].bottom}px` } : {}),
   })
+  const runImg = (image: NonNullable<Run['image']>, imgClass: string) => {
+    const src = image.vectorUrl ?? image.dataUrl
+    const fx3d = image.layers
+      ? null
+      : hfPicture3d({ ...image, dataUrl: src }, runPictureCrop(image))
+    return (
+      <img
+        className={imgClass}
+        src={src}
+        alt=""
+        draggable={false}
+        style={with3d(
+          {
+            ...(image.widthPx ? { width: image.widthPx } : {}),
+            ...(image.heightPx ? { height: image.heightPx } : {}),
+            // in 3-D the picture's background carries the crop
+            ...(fx3d?.decls.length ? {} : runPictureCropStyle(image)),
+          },
+          fx3d,
+        )}
+      />
+    )
+  }
   const runSpans = (runs: Run[], imgClass: string) => {
     const texts = runs.map((run) => display(run.text))
     const pieces = hyphenPieces(texts)
@@ -400,19 +460,7 @@ export function HfContent({
             })}
           />
         )}
-        {run.image && !run.image.rule && (
-          <img
-            className={imgClass}
-            src={run.image.vectorUrl ?? run.image.dataUrl}
-            alt=""
-            draggable={false}
-            style={{
-              ...(run.image.widthPx ? { width: run.image.widthPx } : {}),
-              ...(run.image.heightPx ? { height: run.image.heightPx } : {}),
-              ...runPictureCropStyle(run.image),
-            }}
-          />
-        )}
+        {run.image && !run.image.rule && runImg(run.image, imgClass)}
         {pieces && pieces[l].length > 1 ? <HyphenatedText pieces={pieces[l]} /> : texts[l]}
       </span>
     ))
@@ -610,14 +658,17 @@ export function HfContent({
         src={img.dataUrl}
         alt=""
         draggable={false}
-        style={hfAnchoredImgStyle(
-          img,
-          boxGeom,
-          hfRowBoxLeftPx(
-            paras[img.anchorPara!].row,
-            hfRowGeomOf(kind, boxGeom),
-            img.posHRel === 'margin',
+        style={with3d(
+          hfAnchoredImgStyle(
+            img,
+            boxGeom,
+            hfRowBoxLeftPx(
+              paras[img.anchorPara!].row,
+              hfRowGeomOf(kind, boxGeom),
+              img.posHRel === 'margin',
+            ),
           ),
+          hfPicture3d(img),
         )}
       />
     )

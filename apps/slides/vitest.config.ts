@@ -54,6 +54,10 @@ export default defineConfig({
         here,
         '../../packages/pptx-engine/src/chartex-build.ts',
       ),
+      '@genoffice/pptx-engine/effects-xml': resolve(
+        here,
+        '../../packages/pptx-engine/src/effects-xml.ts',
+      ),
       '@genoffice/pptx-engine': resolve(here, '../../packages/pptx-engine/src/index.ts'),
       '@genoffice/pptx-ops/op-docs': resolve(here, '../../packages/pptx-ops/src/op-docs.ts'),
       '@genoffice/pptx-ops/font-size': resolve(here, '../../packages/pptx-ops/src/font-size.ts'),

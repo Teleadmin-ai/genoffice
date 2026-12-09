@@ -27,7 +27,11 @@ import {
   type CellTextsPatch,
   patchDrawingExtent,
   patchTextboxSizes,
+  has3dPatch,
+  patchPicture3d,
   patchShapeStyles,
+  shape3dPatchOf,
+  singlePictureSpPr,
   type ShapeStylePatch,
   type RelSize,
   type TextboxSizePatch,
@@ -72,6 +76,7 @@ import {
   type TableModel,
   type TextboxDisplay,
   type TextboxParaPatch,
+  type TextboxScene3D,
   type TextboxParasPatchSet,
   type AutoSpace,
   type EffectivePPr,
@@ -621,6 +626,9 @@ function blockToPmNode(
           imageFlipH: block.imageFlipH ?? false,
           imageFlipV: block.imageFlipV ?? false,
           imageBorder: block.imageBorder ?? null,
+          imageScene3d: block.imageScene3d ?? null,
+          imageNo3d:
+            block.type === 'image' && !!block.originalXml && !singlePictureSpPr(block.originalXml),
           table: displayTable(block.table ?? null, rowCapTwips, budget, options),
           fieldDisplay: block.fieldDisplay ?? null,
           diagramDisplay: block.diagramDisplay ?? null,
@@ -1806,6 +1814,8 @@ export function runsToInline(runs: Run[]): PmNode[] {
           wrapDistLeftEmu: run.image.wrapDistLeftEmu ?? null,
           wrapDistRightEmu: run.image.wrapDistRightEmu ?? null,
           border: run.image.border ?? null,
+          scene3d: run.image.scene3d ?? null,
+          scene3dRead: run.image.scene3d ?? null,
           lineCenterV: run.image.lineCenterV ?? false,
           rotDeg: run.image.rotDeg ?? null,
           flipH: run.image.flipH ?? false,
@@ -2903,6 +2913,13 @@ export function pmDocToSavePlan(inputDoc: PmNode, originalBlocks: Block[]): Save
               toggleFlipV: !!genBox.flipV,
               borderWidthPx: genBox.borderWidthPx ?? undefined,
               vert: genBox.vert ?? null,
+              // a new shape has no 3-D in its generated XML: write all of it
+              ...(genBox.scene3d
+                ? {
+                    shape3d: shape3dPatchOf(undefined, genBox.scene3d),
+                    ...(genBox.scene3d.flatText ? { flatText: true } : {}),
+                  }
+                : {}),
             },
           ])
         }
@@ -2952,6 +2969,7 @@ export function pmDocToSavePlan(inputDoc: PmNode, originalBlocks: Block[]): Save
         if (node.attrs.imageFlipV) image.flipV = true
         if (node.attrs.imageAlt) image.altText = String(node.attrs.imageAlt)
         if (node.attrs.imageLink) image.linkTarget = String(node.attrs.imageLink)
+        if (node.attrs.imageScene3d) image.scene3d = node.attrs.imageScene3d as TextboxScene3D
         pushBlock({ kind: 'image', image })
       } else if (node.attrs?.genChart) {
         // in-place edits live in chartDisplay; the saved part reflects them
@@ -3215,6 +3233,7 @@ function imageFromProtectedAttrs(node: PmNode): NewImage | null {
   if (node.attrs?.imageFlipH) image.flipH = true
   if (node.attrs?.imageFlipV) image.flipV = true
   if (node.attrs?.imageAlt) image.altText = String(node.attrs.imageAlt)
+  if (node.attrs?.imageScene3d) image.scene3d = node.attrs.imageScene3d as TextboxScene3D
   return image
 }
 
@@ -3295,6 +3314,8 @@ interface ImageBlockPatch {
   /** alternative text; '' removes; undefined = keep */
   altText?: string
   crop?: { l: number; t: number; r: number; b: number }
+  /** Format Picture > 3-D: the parts that change */
+  scene3d?: ReturnType<typeof shape3dPatchOf>
 }
 
 /**
@@ -3393,6 +3414,12 @@ function imagePatchOf(node: PmNode, original: Block): ImageBlockPatch | null {
   if (flipV !== (original.imageFlipV ?? false)) patch.flipV = flipV
   const altText = String(node.attrs?.imageAlt ?? '')
   if (altText !== (original.imageAlt ?? '')) patch.altText = altText
+  // Format Picture > 3-D: only the parts that changed
+  const scene3d = shape3dPatchOf(
+    original.imageScene3d,
+    (node.attrs?.imageScene3d as TextboxScene3D | null) ?? undefined,
+  )
+  if (has3dPatch(scene3d)) patch.scene3d = scene3d
   // new bytes drop the file's crop with the old ones; a crop on the same bytes is written
   const crop = node.attrs?.imageCrop as ImageBlockPatch['crop'] | null
   const was = original.imageCrop
@@ -3797,6 +3824,13 @@ function textboxStylesPatch(node: PmNode, original: Block): (ShapeStylePatch | n
         : undefined
     const vert =
       (box.vert ?? null) !== (initial[index].vert ?? null) ? (box.vert ?? null) : undefined
+    // Format Shape > 3-D: only the parts that changed are written
+    const shape3d = shape3dPatchOf(initial[index].scene3d, box.scene3d)
+    const has3d = has3dPatch(shape3d)
+    const flatText =
+      !!box.scene3d?.flatText !== !!initial[index].scene3d?.flatText
+        ? !!box.scene3d?.flatText
+        : undefined
     if (
       fillHex === undefined &&
       borderHex === undefined &&
@@ -3804,7 +3838,9 @@ function textboxStylesPatch(node: PmNode, original: Block): (ShapeStylePatch | n
       !toggleFlipH &&
       !toggleFlipV &&
       borderWidthPx === undefined &&
-      vert === undefined
+      vert === undefined &&
+      !has3d &&
+      flatText === undefined
     )
       return null
     changed = true
@@ -3816,6 +3852,8 @@ function textboxStylesPatch(node: PmNode, original: Block): (ShapeStylePatch | n
       toggleFlipV,
       borderWidthPx,
       vert,
+      ...(has3d ? { shape3d, shape3dOverTheme: !!initial[index].themeEffect3d } : {}),
+      ...(flatText !== undefined ? { flatText } : {}),
       drawingIndex: initial[index].drawingIndex,
     }
   })
@@ -4732,6 +4770,12 @@ export function inlineToRuns(inline: PmNode[]): Run[] {
             : {}),
         })
         if (a.altText != null) xml = setRunPictureAlt(xml, String(a.altText))
+        // Format Picture > 3-D: the parts that differ from what the xml has
+        const scene3d = shape3dPatchOf(
+          (a.scene3dRead as TextboxScene3D | null) ?? undefined,
+          (a.scene3d as TextboxScene3D | null) ?? undefined,
+        )
+        if (has3dPatch(scene3d)) xml = patchPicture3d(xml, scene3d)
         // a picture put in with Link to File gets its drawing here: it names the file from now on
         if (!a.xml && a.link) xml = withPictureLink(xml, pictureLinkToken(String(a.link)))
       }

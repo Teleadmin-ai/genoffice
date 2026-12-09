@@ -1,5 +1,13 @@
 import { sdtCheckboxGlyphs, sdtCheckboxIsChecked, syncSdtCheckbox } from './checkbox-control'
 import { setDrawingRelSize, setVmlRelSize, type RelSize } from './relative-size'
+import {
+  has3dPatch,
+  patchBodyPrFlatText,
+  patchPicture3d,
+  patchSpPr3d,
+  shape3dPatchOf,
+  type Shape3dPatch,
+} from './shape-3d'
 import type {
   CellMargins,
   CharIndents,
@@ -18,6 +26,7 @@ import type {
   TextOutline,
   TextReflection,
   TextShadow,
+  TextboxScene3D,
   TextboxVert,
   TabStop,
   TableCell,
@@ -82,6 +91,8 @@ export interface ImagePatch {
   altText?: string
   /** source crop (a:srcRect) as fractions of the picture; the bytes stay; undefined keeps */
   crop?: { l: number; t: number; r: number; b: number }
+  /** Format Picture > 3-D: the parts of the picture's a:scene3d / a:sp3d that change */
+  scene3d?: Shape3dPatch
 }
 
 /** Sets the a:srcRect of the first picture in `xml`; a crop of nothing removes it. */
@@ -119,6 +130,7 @@ export function patchImageParagraphXml(xml: string, patch: ImagePatch): string {
   let out = xml
   if (patch.altText !== undefined) out = setDrawingAltText(out, patch.altText)
   if (patch.crop) out = setPictureCrop(out, patch.crop)
+  if (patch.scene3d) out = patchPicture3d(out, patch.scene3d)
   if (patch.rotDeg !== undefined || patch.flipH !== undefined || patch.flipV !== undefined) {
     // rotation/flip live on the pic's own xfrm, not an anchored textbox sibling's
     out = out.replace(/(<pic:spPr[^>]*>[\s\S]*?)<a:xfrm([^>]*)>/, (_whole, prefix, attrs) => {
@@ -1558,9 +1570,28 @@ export interface ShapeStylePatch {
   borderWidthPx?: number | null
   /** wps:bodyPr@vert; null is horizontal (the attribute goes); undefined = keep */
   vert?: TextboxVert | null
+  /** Format Shape > 3-D: the parts of a:scene3d / a:sp3d that change (shape3dPatchOf); undefined = keep */
+  shape3d?: Shape3dPatch
+  /** the theme effect style the shape refers to is 3-D: a shape left flat has to say so */
+  shape3dOverTheme?: boolean
+  /** wps:bodyPr a:flatTx (Keep text flat); undefined = keep */
+  flatText?: boolean
   /** the box's own drawing (TextboxDisplay.drawingIndex); without it the box is the nth box drawing */
   drawingIndex?: number
 }
+
+/** nothing in the patch would change the drawing */
+const isNoStylePatch = (s: ShapeStylePatch | null | undefined): boolean =>
+  s == null ||
+  (s.fillHex === undefined &&
+    s.borderHex === undefined &&
+    s.rotDeg === undefined &&
+    !s.toggleFlipH &&
+    !s.toggleFlipV &&
+    s.borderWidthPx === undefined &&
+    s.vert === undefined &&
+    !(s.shape3d && has3dPatch(s.shape3d)) &&
+    s.flatText === undefined)
 
 function patchBodyVert(drawingXml: string, vert: TextboxVert | null): string {
   const bodyPr = /<wps:bodyPr\b[^>]*>/.exec(drawingXml)
@@ -1648,20 +1679,7 @@ export function patchShapeStyles(
   paragraphXml: string,
   styles: ReadonlyArray<ShapeStylePatch | null | undefined>,
 ): string {
-  if (
-    styles.every(
-      (s) =>
-        s == null ||
-        (s.fillHex === undefined &&
-          s.borderHex === undefined &&
-          s.rotDeg === undefined &&
-          !s.toggleFlipH &&
-          !s.toggleFlipV &&
-          s.borderWidthPx === undefined &&
-          s.vert === undefined),
-    )
-  )
-    return paragraphXml
+  if (styles.every(isNoStylePatch)) return paragraphXml
   const drawings = xmlSegments(paragraphXml, 'w:drawing', 0, paragraphXml.length)
   let out = ''
   let cursor = 0
@@ -1669,19 +1687,10 @@ export function patchShapeStyles(
   for (const [index, drawing] of drawings.entries()) {
     let drawingXml = paragraphXml.slice(drawing.start, drawing.end)
     const style = targets[index]
-    if (
-      !style ||
-      (style.fillHex === undefined &&
-        style.borderHex === undefined &&
-        style.rotDeg === undefined &&
-        !style.toggleFlipH &&
-        !style.toggleFlipV &&
-        style.borderWidthPx === undefined &&
-        style.vert === undefined)
-    )
-      continue
+    if (!style || isNoStylePatch(style)) continue
     const flips = !!style.toggleFlipH || !!style.toggleFlipV
-    const spPrMatch = /<wps:spPr>[\s\S]*?<\/wps:spPr>/.exec(drawingXml)
+    // the shape's own wps:spPr, attributes (bwMode) and all
+    const spPrMatch = /<wps:spPr(?:\s[^>]*)?>[\s\S]*?<\/wps:spPr>/.exec(drawingXml)
     if (spPrMatch) {
       let spPr = spPrMatch[0]
       const lnStart = spPr.search(/<a:ln[\s>]/)
@@ -1705,9 +1714,10 @@ export function patchShapeStyles(
       if (style.rotDeg !== undefined) spPr = patchShapeRotation(spPr, style.rotDeg)
       if (flips) spPr = toggleShapeFlips(spPr, !!style.toggleFlipH, !!style.toggleFlipV)
       if (style.borderWidthPx !== undefined) spPr = patchShapeLineWidth(spPr, style.borderWidthPx)
+      if (style.shape3d) spPr = patchSpPr3d(spPr, style.shape3d, !!style.shape3dOverTheme)
       drawingXml = drawingXml.replace(spPrMatch[0], spPr)
     }
-    // a picture drawn as a box of its paragraph turns on its own pic:spPr
+    // a picture drawn as a box of its paragraph turns, and takes its 3-D, on its own pic:spPr
     const picSpPr = spPrMatch ? null : /<pic:spPr\b[^>]*>[\s\S]*?<\/pic:spPr>/.exec(drawingXml)
     if (picSpPr && (style.rotDeg !== undefined || flips)) {
       let spPr = picSpPr[0]
@@ -1715,7 +1725,10 @@ export function patchShapeStyles(
       if (flips) spPr = toggleShapeFlips(spPr, !!style.toggleFlipH, !!style.toggleFlipV)
       drawingXml = drawingXml.replace(picSpPr[0], spPr)
     }
+    if (!spPrMatch && style.shape3d) drawingXml = patchPicture3d(drawingXml, style.shape3d)
     if (style.vert !== undefined) drawingXml = patchBodyVert(drawingXml, style.vert)
+    if (style.flatText !== undefined && spPrMatch)
+      drawingXml = patchBodyPrFlatText(drawingXml, style.flatText)
     out += paragraphXml.slice(cursor, drawing.start) + drawingXml
     cursor = drawing.end
   }
@@ -3558,6 +3571,8 @@ export interface InlinePictureXmlOptions {
   rotDeg?: number
   flipH?: boolean
   flipV?: boolean
+  /** Format Picture > 3-D, written into the pic:spPr */
+  scene3d?: TextboxScene3D
 }
 
 /** The drawing re-sized to widthPx x heightPx: wp:extent and the picture's own
@@ -3611,7 +3626,7 @@ export function inlinePictureDrawingXml(o: InlinePictureXmlOptions): string {
   const blip = o.svgRId
     ? `<a:blip r:embed="${o.rId}"><a:extLst>${svgBlipExt(o.svgRId)}</a:extLst></a:blip>`
     : `<a:blip r:embed="${o.rId}"/>`
-  return (
+  const xml =
     '<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
     `<wp:extent cx="${cx}" cy="${cy}"/>` +
     `<wp:effectExtent l="${eeX}" t="${eeY}" r="${eeX}" b="${eeY}"/>` +
@@ -3624,7 +3639,7 @@ export function inlinePictureDrawingXml(o: InlinePictureXmlOptions): string {
     `<pic:spPr><a:xfrm${rot ? ` rot="${rot * 60000}"` : ''}${o.flipH ? ' flipH="1"' : ''}${o.flipV ? ' flipV="1"' : ''}><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
     '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
     '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>'
-  )
+  return o.scene3d ? patchPicture3d(xml, shape3dPatchOf(undefined, o.scene3d)) : xml
 }
 
 /**

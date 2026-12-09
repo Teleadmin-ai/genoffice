@@ -197,6 +197,7 @@ export const fr = {
   aiCmdToBody: '{count} élément(s) de liste reconverti(s) en corps de texte',
   aiCmdImages: '{count} image(s) mise(s) à jour',
   aiCmdToc: 'Table des matières insérée ({count} entrées)',
+  aiCmdShapes3d: '3D mise à jour sur {count} forme(s)',
   aiCmdSkipped: ' ({count} bloc(s) protégé(s) ignoré(s))',
   aiStarterMindMap: 'Générer une carte mentale de ce document',
   aiMindMapBtn: 'Carte mentale IA',

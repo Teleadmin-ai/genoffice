@@ -11,6 +11,7 @@ import { parseExactLineTwips } from './lengths'
 import { styleOpDefs, type AiStyleAccess } from './style-ops'
 import { fieldOpDefs } from './field-ops'
 import { tableOpDefs } from './table-ops'
+import { shape3dOpDefs, shape3dSummary } from './shape-3d-ops'
 
 /**
  * Canonical edit ops for the document. The model (apply_ops) and, later, the
@@ -1580,6 +1581,10 @@ for (const def of fieldOpDefs({ validateShape, matchTarget, markChanged })) {
   register(def)
 }
 
+for (const def of shape3dOpDefs({ validateShape, matchTarget, markChanged })) {
+  register(def)
+}
+
 for (const def of tableOpDefs({
   validateShape,
   matchTarget,
@@ -1731,6 +1736,9 @@ function summarize(results: OpResult[]): string {
         break
       case 'insertToc':
         part = t('aiCmdToc', { count: r.matched })
+        break
+      case 'setShape3d':
+        part = shape3dSummary(r.changed)
         break
       default:
         part = `${r.op}: ${r.changed}`

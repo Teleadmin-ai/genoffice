@@ -120,6 +120,7 @@ import {
   type RelSize,
   type TextboxDisplay,
   type TextboxListMarker,
+  type TextboxScene3D,
   TEXTBOX_VERTS,
   rubyAlignOf,
 } from '@genoffice/docx-engine'
@@ -252,6 +253,7 @@ import {
   wireChartEditing,
 } from './protected-render'
 import { isStraightLineKind } from './shape-svg'
+import { boxTurnDeg, picture3dStyle } from './shape-3d'
 import {
   BoldMark,
   CommentMark,
@@ -325,6 +327,7 @@ import { tablePositionCss, tableWidthCss, type TableWidthInput } from './table-g
 import {
   foldQuarterTurnMargins,
   pictureLayerDecls,
+  runPictureCrop,
   runPictureCropDecls,
   pictureTransformFns,
   quarterTurnInsetPx,
@@ -899,6 +902,9 @@ export const DocInlineImage = Node.create({
       border: { default: null as { color: string; widthPt: number } | null },
       /** positionV line/center: the picture centers on its anchor line (display only) */
       lineCenterV: { default: false },
+      /** Format Picture > 3-D as shown, and as the xml has it: the save writes where they differ */
+      scene3d: { default: null as TextboxScene3D | null, rendered: false },
+      scene3dRead: { default: null as TextboxScene3D | null, rendered: false },
       /** pic a:xfrm rot (deg clockwise) / mirror flips; the save writes them where they differ from the xml */
       rotDeg: { default: null as number | null },
       flipH: { default: false },
@@ -958,15 +964,32 @@ export const DocInlineImage = Node.create({
       styles.push(`vertical-align:${shiftPt}pt`)
     }
     const ib = node.attrs.border as { color: string; widthPt: number } | null
-    if (ib) {
+    // Format Picture > 3-D: the faces (the line among them) and the front's map
+    const fx3d = node.attrs.layers
+      ? null
+      : picture3dStyle({
+          src: attrs.src,
+          widthPx: w,
+          heightPx: h,
+          scene3d: node.attrs.scene3d as TextboxScene3D | null,
+          border: ib,
+          rotDeg: node.attrs.rotDeg as number | null,
+          flipH: node.attrs.flipH as boolean,
+          flipV: node.attrs.flipV as boolean,
+          crop: runPictureCrop(node.attrs),
+        })
+    if (ib && !fx3d?.decls.length) {
       // picture outline (document data, not chrome)
       styles.push(
         `border:${((ib.widthPt * 96) / 72).toFixed(1)}px solid #${String(ib.color).replace(/[^0-9A-Fa-f]/g, '')}`,
       )
     }
     styles.push(...pictureLayerDecls(node.attrs.layers as PictureLayer[] | null))
-    styles.push(...runPictureCropDecls(node.attrs))
-    const xf = pictureTransformFns(node.attrs.rotDeg, node.attrs.flipH, node.attrs.flipV)
+    // in 3-D the picture is the box's background, which carries the crop itself
+    if (fx3d?.decls.length) styles.push(...fx3d.decls)
+    else styles.push(...runPictureCropDecls(node.attrs))
+    const xf =
+      fx3d?.transform ?? pictureTransformFns(node.attrs.rotDeg, node.attrs.flipH, node.attrs.flipV)
     const px = (v: number) => `${v.toFixed(1)}px`
     const wrap = node.attrs.wrap as string | null
     const geom = resolveAnchor(runPictureAnchor(node.attrs), {}, RUN_PICTURE_CTX)
@@ -4587,6 +4610,10 @@ export const DocProtected = Node.create({
       linkXml: { default: null as string | null, rendered: false },
       /** picture outline (pic:spPr a:ln solid fill, display-only) */
       imageBorder: { default: null as { color: string; widthPt: number } | null },
+      /** Format Picture > 3-D (pic:spPr a:scene3d + a:sp3d); the save writes what differs from the file's */
+      imageScene3d: { default: null as TextboxScene3D | null, rendered: false },
+      /** the file's drawing has no one DrawingML picture to write that 3-D into (VML, a group, a fallback) */
+      imageNo3d: { default: false, rendered: false },
       /** replacement bytes for an original image (crop/background removal/replace):
        *  the drawing XML — and with it docxIndex, wrap and position — survives */
       imageReplace: { default: null as { base64: string; mime: string } | null },
@@ -4898,7 +4925,8 @@ function shapeRotatorStyle(box: TextboxDisplay): string {
     if (box.behind) parts.push(`z-index:${Math.min(-1, -1000 + (box.z ?? 0))}`)
     else if (box.z !== undefined) parts.push(`z-index:${Math.max(1, 2 + box.z)}`)
   }
-  if (box.rotDeg) parts.push(`transform:rotate(${box.rotDeg}deg)`)
+  const turn = boxTurnDeg(box)
+  if (turn) parts.push(`transform:rotate(${turn}deg)`)
   return parts.join(';')
 }
 
@@ -5561,10 +5589,27 @@ function protectedDomSpec(node: PmNode): DomSpec {
     // picture outline (document data, not chrome): border adds outside the
     // extent, approximating Word's centered stroke
     const ib = node.attrs.imageBorder as { color: string; widthPt: number } | null
-    const borderCss = ib
-      ? `border:${((ib.widthPt * 96) / 72).toFixed(1)}px solid #${String(ib.color).replace(/[^0-9A-Fa-f]/g, '')}`
-      : ''
-    const xf = pictureTransformFns(imageRotDeg, node.attrs.imageFlipH, node.attrs.imageFlipV)
+    // Format Picture > 3-D: the faces (the line among them) and the front's map
+    const fx3d =
+      imageWidthPx && imageHeightPx
+        ? picture3dStyle({
+            src: imgAttrs.src,
+            widthPx: Number(imageWidthPx),
+            heightPx: Number(imageHeightPx),
+            scene3d: node.attrs.imageScene3d as TextboxScene3D | null,
+            border: ib,
+            rotDeg: imageRotDeg as number | null,
+            flipH: node.attrs.imageFlipH as boolean,
+            flipV: node.attrs.imageFlipV as boolean,
+          })
+        : null
+    const borderCss =
+      ib && !fx3d?.decls.length
+        ? `border:${((ib.widthPt * 96) / 72).toFixed(1)}px solid #${String(ib.color).replace(/[^0-9A-Fa-f]/g, '')}`
+        : ''
+    const xf =
+      fx3d?.transform ??
+      pictureTransformFns(imageRotDeg, node.attrs.imageFlipH, node.attrs.imageFlipV)
     // in-flow pictures reserve the quarter-turned bounding box (Word turns the
     // extent box about its centre); overlays keep their zero footprint
     const qtMargin = imgFloatPos ? '' : quarterTurnMarginCss(qt)
@@ -5631,6 +5676,18 @@ function protectedDomSpec(node: PmNode): DomSpec {
             },
             ['img', imgAttrs],
           ],
+          // the 3-D faces lie over the cropped picture (its line and the bevel's bands on it)
+          ...(fx3d?.faces
+            ? [
+                [
+                  'span',
+                  {
+                    class: 'doc-img-3d',
+                    style: `position:absolute;inset:0;pointer-events:none;${fx3d.faces}`,
+                  },
+                ] as DomSpec,
+              ]
+            : []),
           ...imageSelectionControlsSpec(),
         ],
         ...imageCaption,
@@ -5645,6 +5702,10 @@ function protectedDomSpec(node: PmNode): DomSpec {
     }
     if (borderCss) {
       imgAttrs['style'] = `${imgAttrs['style'] ? `${imgAttrs['style']};` : ''}${borderCss}`
+    }
+    if (fx3d?.decls.length) {
+      imgAttrs['style'] =
+        `${imgAttrs['style'] ? `${imgAttrs['style']};` : ''}${fx3d.decls.join(';')}`
     }
     if (qtMargin) {
       imgAttrs['style'] = `${imgAttrs['style'] ? `${imgAttrs['style']};` : ''}${qtMargin}`

@@ -75,6 +75,7 @@ import {
   type RibbonCommandSource,
 } from './ribbon-command'
 import { RbTextEffects } from './ribbon-text-effects'
+import { Shape3dGroup } from './ribbon-shape-3d'
 import type { RibbonFormatState } from './ribbon-format-state'
 import { setSelectedColumnWidth } from '../editor/table-sizing'
 import {
@@ -2220,6 +2221,14 @@ function RibbonInner({
               </div>
               <div className="ribbon-group-label">{t('ribbonGroupShapeStyles')}</div>
             </div>
+            {!shapeIsLine && (
+              <Shape3dGroup
+                editor={editor}
+                hasDoc={canEdit}
+                dropdown={dropdown}
+                setDropdown={setDropdown}
+              />
+            )}
             {fs.shapeHasText && (
               <div className="ribbon-group">
                 <div className="ribbon-group-items">
@@ -2310,6 +2319,13 @@ function RibbonInner({
           </div>
         ) : tab === 'pictureFormat' && inImage && fs.pictureBox ? (
           <div className="table-ribbon-body">
+            <Shape3dGroup
+              editor={editor}
+              hasDoc={canEdit}
+              dropdown={dropdown}
+              setDropdown={setDropdown}
+            />
+            <div className="ribbon-sep" />
             <ArrangeGroup
               editor={editor}
               hasDoc={canEdit}
@@ -2436,6 +2452,14 @@ function RibbonInner({
                 <div className="ribbon-sep" />
               </>
             )}
+            {/* ---- Picture Effects: Word's Bevel and 3-D Rotation galleries ---- */}
+            <Shape3dGroup
+              editor={editor}
+              hasDoc={canEdit}
+              dropdown={dropdown}
+              setDropdown={setDropdown}
+            />
+            <div className="ribbon-sep" />
             <ArrangeGroup
               editor={editor}
               hasDoc={canEdit}

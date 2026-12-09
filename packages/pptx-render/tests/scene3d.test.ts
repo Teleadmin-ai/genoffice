@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildExtrusion,
+  cameraPresetFov,
   inPlaneRotationDeg,
   flattenSvgPath,
   ellipseRing,
@@ -334,6 +335,13 @@ describe('perspective field of view', () => {
     const a = pathPoints(heroic().faces.at(-1)!.path)
     const b = pathPoints(heroic(80).faces.at(-1)!.path)
     a.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 0))
+  })
+
+  it('names the field of view a preset draws with when the file gives none', () => {
+    expect(cameraPresetFov('perspectiveFront')).toBe(45)
+    expect(cameraPresetFov('perspectiveHeroicExtremeLeftFacing')).toBe(80)
+    expect(cameraPresetFov('isometricTopUp')).toBeNull()
+    expect(cameraPresetFov('noSuchCamera')).toBeNull()
   })
 
   it('a parallel camera has no eye to move, and a fov of 0 or 180° is ignored', () => {
