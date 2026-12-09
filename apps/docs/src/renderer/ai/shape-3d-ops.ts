@@ -12,8 +12,15 @@ import {
   cameraPresetRot,
 } from '../../../../../packages/pptx-render/src/scene3d'
 import { t } from '../i18n/locale'
-import { boxWith3d, takes3d, type Shape3dEdit } from '../editor/shape-3d-edit'
-import { NO_3D, SHAPE_BEVELS } from '../editor/shape-3d-presets'
+import { boxWith3d, pictureNodeTakes3d, takes3d, type Shape3dEdit } from '../editor/shape-3d-edit'
+import {
+  NO_3D,
+  SHAPE_BEVELS,
+  SHAPE_LIGHT_RIGS,
+  SHAPE_MATERIALS,
+  ST_LIGHT_RIGS,
+  ST_MATERIALS,
+} from '../editor/shape-3d-presets'
 import type { Op, OpDef, OpResult, RunEnv, Target, TopBlock } from './ops'
 
 /**
@@ -57,43 +64,9 @@ const KEYS = [
 
 /** ST_BevelPresetType */
 const BEVELS = SHAPE_BEVELS.map(([prst]) => prst)
-/** ST_PresetMaterialType */
-const MATERIALS = [
-  'legacyMatte',
-  'legacyPlastic',
-  'legacyMetal',
-  'legacyWireframe',
-  'matte',
-  'plastic',
-  'metal',
-  'warmMatte',
-  'translucentPowder',
-  'powder',
-  'dkEdge',
-  'softEdge',
-  'clear',
-  'flat',
-  'softmetal',
-]
-/** ST_LightRigType */
-const LIGHT_RIGS = [
-  ...[1, 2, 3, 4].flatMap((n) => [`legacyFlat${n}`, `legacyNormal${n}`, `legacyHarsh${n}`]),
-  'threePt',
-  'balanced',
-  'soft',
-  'harsh',
-  'flood',
-  'contrasting',
-  'morning',
-  'sunrise',
-  'sunset',
-  'chilly',
-  'freezing',
-  'flat',
-  'twoPt',
-  'glow',
-  'brightRoom',
-]
+/** what Word's lists offer, as the errors name them; the file's other (legacy) names are taken too */
+const OFFERED_MATERIALS = SHAPE_MATERIALS.map(([prst]) => prst).join(', ')
+const OFFERED_LIGHT_RIGS = SHAPE_LIGHT_RIGS.map(([rig]) => rig).join(', ')
 const NONE = 'none'
 const HEX = /^#?([0-9a-f]{6})$/i
 const EMU_PER_PT = 12700
@@ -148,14 +121,18 @@ function problemOf(op: Op): string | null {
   }
   if (op.contourColor === null)
     return 'contourColor must be "#RRGGBB" (contour 0 takes the contour off)'
-  if (op.material !== undefined && op.material !== null && !MATERIALS.includes(String(op.material)))
-    return `material must be one of ${MATERIALS.join(', ')} or null`
+  if (
+    op.material !== undefined &&
+    op.material !== null &&
+    !ST_MATERIALS.includes(String(op.material))
+  )
+    return `material must be one of ${OFFERED_MATERIALS} or null`
   if (
     op.lighting !== undefined &&
     op.lighting !== null &&
-    !LIGHT_RIGS.includes(String(op.lighting))
+    !ST_LIGHT_RIGS.includes(String(op.lighting))
   )
-    return `lighting must be one of ${LIGHT_RIGS.filter((r) => !r.startsWith('legacy')).join(', ')} or null`
+    return `lighting must be one of ${OFFERED_LIGHT_RIGS} or null`
   if (op.distance !== undefined && !(isNum(op.distance) && Math.abs(op.distance) <= MAX_PT))
     return `distance must be ${-MAX_PT} to ${MAX_PT} points`
   if (op.keepTextFlat !== undefined && typeof op.keepTextFlat !== 'boolean')
@@ -237,13 +214,14 @@ export function shape3dOpEdit(op: Op, cur: TextboxScene3D | undefined): Shape3dE
     if (op.lighting === null && op.lightAngle === undefined) patch.lightRig = null
     else {
       const rig = typeof op.lighting === 'string' ? op.lighting : (base?.lightRig ?? 'threePt')
-      const rev = isNum(op.lightAngle) ? turn(op.lightAngle) : base?.lightRot?.rev
+      // the Angle turns the rig about z: the rig's other two angles stay as the file has them
+      const lat = base?.lightRot?.lat ?? 0
+      const lon = base?.lightRot?.lon ?? 0
+      const rev = isNum(op.lightAngle) ? turn(op.lightAngle) : (base?.lightRot?.rev ?? 0)
       patch.lightRig = {
         rig,
         dir: base?.lightDir ?? 't',
-        ...(rev
-          ? { rot: { lat: base?.lightRot?.lat ?? 0, lon: base?.lightRot?.lon ?? 0, rev } }
-          : {}),
+        ...(lat || lon || rev ? { rot: { lat, lon, rev } } : {}),
       }
     }
   }
@@ -294,24 +272,25 @@ export function shape3dOpDefs(h: Shape3dOpHelpers): OpDef[] {
             })
             continue
           }
-          let touched = false
+          // changed counts shapes, as the summary says ("the 3-D of N shapes"), pictures alike
+          let touched = 0
           const next = boxes.map((box, i) => {
             if ((only !== null && i !== only) || !takes3d(box)) return box
             shapes++
             const edited = boxWith3d(box, shape3dOpEdit(op, box.scene3d))
             if (JSON.stringify(edited.scene3d ?? null) === JSON.stringify(box.scene3d ?? null))
               return box
-            touched = true
+            touched++
             return edited
           })
           if (!touched) continue
           tr.setNodeMarkup(b.pos, undefined, { ...node.attrs, textboxes: next })
           h.markChanged(tr, b.pos, ctx)
-          changed++
+          changed += touched
         }
         if (shapes === 0)
           throw new Error(
-            'setShape3d: the target blocks hold no shape, text box or picture that takes 3-D (lines and read-only drawings do not)',
+            'setShape3d: the target blocks hold no shape, text box or picture that takes 3-D (lines, read-only drawings, legacy VML pictures, groups and their members do not)',
           )
         return { op: 'setShape3d', matched: matched.length, changed, skippedProtected: 0 }
       },
@@ -325,18 +304,10 @@ function picturesOf(
   pos: number,
 ): Array<{ node: PmNode; pos: number; key: 'scene3d' | 'imageScene3d' }> {
   if (node.type.name === 'docProtected')
-    return node.attrs.blockType === 'image' && node.attrs.imageDataUrl
-      ? [{ node, pos, key: 'imageScene3d' }]
-      : []
+    return pictureNodeTakes3d(node) ? [{ node, pos, key: 'imageScene3d' }] : []
   const out: Array<{ node: PmNode; pos: number; key: 'scene3d' }> = []
   node.descendants((child, offset) => {
-    // a rule has no picture; a picture group's members are drawn flat as its layers
-    if (
-      child.type.name === 'docInlineImage' &&
-      child.attrs.dataUrl &&
-      !child.attrs.rule &&
-      !child.attrs.layers
-    )
+    if (child.type.name === 'docInlineImage' && pictureNodeTakes3d(child))
       out.push({ node: child, pos: pos + 1 + offset, key: 'scene3d' })
     return true
   })

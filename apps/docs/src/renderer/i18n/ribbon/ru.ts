@@ -1855,7 +1855,6 @@ export const ru = {
   paneEffContourSize: 'Размер контура',
   paneEffAngle: 'Угол',
   ribbonShape3d: 'Объемные эффекты',
-  ribbonShape3dTip: 'Рельеф, глубина и поворот объемной фигуры',
   ribbonS3dDepth: 'Глубина',
   ribbonS3dDepthSize: 'Размер глубины',
   ribbonS3dMaterial: 'Материал',

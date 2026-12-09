@@ -34,7 +34,7 @@ import {
   shapePaths,
   shapeTextInsetsPx,
 } from './shape-svg'
-import { boxTurnDeg, mirror3, mul3, shape3dCss, shape3dRender, warpCss } from './shape-3d'
+import { boxTurnDeg, mirroredWarp, shape3dCss, shape3dRender, warpCss } from './shape-3d'
 import {
   pictureLayerDecls,
   runPictureCropDecls,
@@ -2500,19 +2500,15 @@ export function textboxBoxStyle(
   // Format Shape > 3-D: the shaded faces replace the flat geometry; a camera
   // that only turns the shape in its plane adds to its rotation instead
   const shape3d = shape3dRender(box, boxW, boxH)
-  // a picture box without text is turned over whole (below); under 3-D that
-  // mirror goes into the box's map, so the faces undo it as well
-  const flipsWholeBox =
-    (box.flipH || box.flipV) &&
-    !isStraightLineKind(box.prst) &&
-    !!box.fillImageDataUrl &&
-    box.paras.length === 0
+  // a:xfrm flipH / flipV: the outline is mirrored and the text stays upright,
+  // as in Word. A picture can only turn over with its whole box, so a picture
+  // box without text is mirrored whole, under 3-D through the face's map.
+  // A straight line's flips pick its ends
+  const flipped = (box.flipH || box.flipV) && !isStraightLineKind(box.prst)
+  const flipsWhole = flipped && !!box.fillImageDataUrl && box.paras.length === 0
   const warp =
-    flipsWholeBox && shape3d?.extrusion
-      ? mul3(
-          shape3d.warp ?? [1, 0, 0, 0, 1, 0, 0, 0, 1],
-          mirror3(!!box.flipH, !!box.flipV, boxW, boxH),
-        )
+    flipsWhole && shape3d?.extrusion
+      ? mirroredWarp(shape3d.warp, !!box.flipH, !!box.flipV, boxW, boxH)
       : shape3d?.warp
   const fx3dCss = shape3d?.extrusion
     ? shape3dCss(shape3d.extrusion, boxW, boxH, warp, { pictureFront: !!shape3d.pictureFront })
@@ -2534,16 +2530,13 @@ export function textboxBoxStyle(
   // preset/custom geometry renders as an SVG background so the border follows
   // the outline (a clip-path would clip a CSS outline away with the box corners)
   // a picture drawn in a preset geometry (pic:spPr prstGeom) is the photo
-  // clipped to the outline, not a shape under a rectangular photo
+  // clipped to the outline, not a shape under a rectangular photo. In 3-D
+  // (a rectangle: shape3dRender leaves other outlines flat) the clip would cut
+  // away the faces drawn past the box, and the front is the box itself
   const picClip =
-    box.fillImageDataUrl && box.prst && !box.pathData
+    box.fillImageDataUrl && box.prst && !box.pathData && !fx3dCss
       ? (shapePaths(box.prst, boxW, boxH)?.main ?? null)
       : null
-  // a:xfrm flipH / flipV: the outline is mirrored and the text stays upright,
-  // as in Word. A picture can only turn over with its whole box, so a picture
-  // box without text is mirrored whole. A straight line's flips pick its ends
-  const flipped = (box.flipH || box.flipV) && !isStraightLineKind(box.prst)
-  const flipsWhole = flipsWholeBox
   const mirror = flipped && !flipsWhole ? { h: box.flipH, v: box.flipV } : undefined
   const geomCss =
     picClip || fx3dCss

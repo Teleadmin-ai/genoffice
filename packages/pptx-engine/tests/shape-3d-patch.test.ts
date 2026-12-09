@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { patch3dXml, patchScene3dModel, SHAPE_3D_KEYS } from '../src/effects-xml'
-
 /**
  * Format Shape > 3-D Format > Distance from ground: a:sp3d's z, which Word and
  * PowerPoint write in EMU and allow below the ground too.
  */
+import { describe, expect, it } from 'vitest'
+import { patch3dXml, patchScene3dModel, SHAPE_3D_KEYS } from '../src/effects-xml'
+import type { Scene3D } from '../src/types'
+
 describe('distance from ground (a:sp3d z)', () => {
   const sp3d = '<a:sp3d extrusionH="76200"><a:bevelT/></a:sp3d>'
 
@@ -23,7 +24,9 @@ describe('distance from ground (a:sp3d z)', () => {
 
   it('follows in the model', () => {
     expect(patchScene3dModel(undefined, { z: 25400 })?.zEmu).toBe(25400)
-    const flat = patchScene3dModel({ zEmu: 25400, extrusionEmu: 76200 } as never, { z: null })
+    const lifted: Scene3D = { cameraPreset: 'orthographicFront', zEmu: 25400, extrusionEmu: 76200 }
+    const flat = patchScene3dModel(lifted, { z: null })
     expect(flat?.zEmu).toBeUndefined()
+    expect(flat?.extrusionEmu).toBe(76200)
   })
 })

@@ -19630,6 +19630,39 @@ tr > .page-gap-cut {
   min-width: 0;
 }
 
+/* Format Shape > 3-D Options: Word's Format Shape pane, a label and its box twice a row */
+.tco-dialog.hlc-dialog.shape-3d-dialog {
+  width: min(560px, calc(100vw - 48px));
+}
+
+.shape-3d-dialog .shape-3d-grid {
+  grid-template-columns:
+    minmax(96px, max-content) minmax(0, 1fr)
+    minmax(64px, max-content) minmax(0, 1fr);
+}
+
+/* a label that starts its row, Height under Width, the rotation preset across the row */
+.shape-3d-dialog .shape-3d-grid > .shape-3d-row {
+  grid-column: 1;
+}
+
+.shape-3d-dialog .shape-3d-grid > .shape-3d-under {
+  grid-column: 3;
+}
+
+.shape-3d-dialog .shape-3d-grid > .shape-3d-wide {
+  grid-column: 2 / -1;
+}
+
+.shape-3d-dialog .shape-3d-flat {
+  margin: 10px 0 0;
+}
+
+.shape-3d-dialog .shape-3d-reset {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
 /* Sort and Query Options: a key is a field, its type and its direction on one line */
 .tco-dialog.hlc-dialog.sort-dialog {
   width: min(480px, calc(100vw - 48px));

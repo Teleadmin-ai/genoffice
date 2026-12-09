@@ -1858,7 +1858,6 @@ export const ms = {
   paneEffContourSize: 'Saiz kontur',
   paneEffAngle: 'Sudut',
   ribbonShape3d: 'Kesan 3-D',
-  ribbonShape3dTip: 'Bevel, kedalaman dan putaran 3-D bentuk',
   ribbonS3dDepth: 'Kedalaman',
   ribbonS3dDepthSize: 'Saiz kedalaman',
   ribbonS3dMaterial: 'Bahan',

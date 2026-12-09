@@ -1861,7 +1861,6 @@ export const pt = {
   paneEffContourSize: 'Tamanho do contorno',
   paneEffAngle: 'Ângulo',
   ribbonShape3d: 'Efeitos 3D',
-  ribbonShape3dTip: 'Bisel, profundidade e rotação 3D da forma',
   ribbonS3dDepth: 'Profundidade',
   ribbonS3dDepthSize: 'Tamanho da profundidade',
   ribbonS3dMaterial: 'Material',

@@ -192,15 +192,30 @@ export function patchBodyPrFlatText(drawingXml: string, flat: boolean): string {
 }
 
 /**
+ * The pic:spPr of a drawing's one picture, where its Format Picture > 3-D is
+ * read and written. Undefined when the drawing holds no picture of its own
+ * (a legacy VML picture, an embedded object's preview), several (a picture
+ * group: each member has its own) or only an mc:Fallback one (the picture
+ * Word stands in for a chart it draws itself).
+ */
+export function singlePictureSpPr(drawingXml: string): string | undefined {
+  const all = [...drawingXml.matchAll(/<pic:spPr\b[^>]*?(?:\/>|>[\s\S]*?<\/pic:spPr>)/g)]
+  if (all.length !== 1) return undefined
+  const at = all[0]!.index
+  const fallback = drawingXml.lastIndexOf('<mc:Fallback', at)
+  if (fallback >= 0 && drawingXml.indexOf('</mc:Fallback>', fallback) > at) return undefined
+  return all[0]![0]
+}
+
+/**
  * A drawing with the 3-D of its one picture patched (Format Picture > 3-D):
  * the pic:spPr takes the parts as a shape's spPr does. A drawing with no
- * single picture is returned as it is.
+ * such picture (singlePictureSpPr) is returned as it is.
  */
 export function patchPicture3d(drawingXml: string, patch: Shape3dPatch): string {
   if (!has3dPatch(patch)) return drawingXml
-  const all = drawingXml.match(/<pic:spPr\b[^>]*?(?:\/>|>[\s\S]*?<\/pic:spPr>)/g)
-  if (all?.length !== 1) return drawingXml
-  const spPr = all[0]!
+  const spPr = singlePictureSpPr(drawingXml)
+  if (!spPr) return drawingXml
   // a self-closed pic:spPr opens up to take the parts
   const open = spPr.endsWith('/>') ? spPr.replace(/\s*\/>$/, '></pic:spPr>') : spPr
   const at = drawingXml.indexOf(spPr)

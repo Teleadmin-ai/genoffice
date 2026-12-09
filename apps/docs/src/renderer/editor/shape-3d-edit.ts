@@ -7,16 +7,20 @@
  * and the picture-in-a-line path).
  */
 import type { Editor } from '@tiptap/core'
+import type { Node as PmNode } from '@tiptap/pm/model'
 import { NodeSelection } from '@tiptap/pm/state'
 import {
   applyShape3dPatch,
   has3dPatch,
+  singlePictureSpPr,
   type Shape3dPatch,
   type TextboxDisplay,
   type TextboxScene3D,
 } from '@genoffice/docx-engine'
+import { cameraPresetRot } from '../../../../../packages/pptx-render/src/scene3d'
 import { isStraightLineKind } from './shape-svg'
 import { selectedBoxIndex } from './selected-box'
+import { SHAPE_BEVELS, ST_LIGHT_DIRS, ST_LIGHT_RIGS, ST_MATERIALS } from './shape-3d-presets'
 
 /** one edit: the 3-D parts it sets (null takes a part off) and Keep text flat */
 export interface Shape3dEdit {
@@ -24,13 +28,13 @@ export interface Shape3dEdit {
   flatText?: boolean
 }
 
-/** a preset name (ST_PresetCameraType, ST_LightRigType, ST_BevelPresetType, ST_PresetMaterialType) */
-const NAME_RE = /^[A-Za-z0-9]{1,64}$/
 const COLOR_RE = /^#?[0-9A-Fa-f]{6}$/
 /** EMU lengths: Word's 3-D Format boxes stop at 1584 pt */
 const MAX_EMU = 1584 * 12700
 /** 60000ths of a degree */
 const FULL_TURN = 21600000
+/** ST_FOVAngle: a field of view stops at 180 degrees */
+const MAX_FOV = 10800000
 
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -40,8 +44,19 @@ const angle = (v: unknown): number | undefined =>
   typeof v === 'number' && Number.isFinite(v)
     ? ((Math.round(v) % FULL_TURN) + FULL_TURN) % FULL_TURN
     : undefined
-const name = (v: unknown): string | undefined =>
-  typeof v === 'string' && NAME_RE.test(v) ? v : undefined
+/** a name of the schema's list: the file holds no other */
+const oneOf =
+  (list: readonly string[]) =>
+  (v: unknown): string | undefined =>
+    typeof v === 'string' && list.includes(v) ? v : undefined
+const camera = (v: unknown): string | undefined =>
+  typeof v === 'string' && cameraPresetRot(v) ? v : undefined
+const bevelName = oneOf(SHAPE_BEVELS.map(([prst]) => prst))
+const material = oneOf(ST_MATERIALS)
+const lightRig = oneOf(ST_LIGHT_RIGS)
+const lightDir = oneOf(ST_LIGHT_DIRS)
+const fovOf = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_FOV ? Math.round(v) : undefined
 const color = (v: unknown): string | undefined =>
   typeof v === 'string' && COLOR_RE.test(v) ? `#${v.replace(/^#/, '').toUpperCase()}` : undefined
 
@@ -57,7 +72,7 @@ function rotOf(v: unknown): { lat: number; lon: number; rev: number } | undefine
 function bevelOf(v: unknown): Shape3dPatch['bevel'] | false {
   if (v === null) return null
   if (!record(v)) return false
-  const prst = name(v.prst)
+  const prst = bevelName(v.prst)
   const w = v.w === undefined ? 76200 : emu(v.w)
   const h = v.h === undefined ? 76200 : emu(v.h)
   return prst && w !== undefined && h !== undefined ? { prst, w, h } : false
@@ -86,9 +101,9 @@ export function shape3dEditOf(payload: string | undefined): Shape3dEdit | null {
           break
         }
         if (!record(v)) return null
-        const prst = name(v.prst)
+        const prst = camera(v.prst)
         const rot = rotOf(v.rot)
-        const fov = v.fov === undefined ? undefined : angle(v.fov)
+        const fov = v.fov === undefined ? undefined : fovOf(v.fov)
         if (!prst || rot === false || (v.fov !== undefined && fov === undefined)) return null
         patch.camera = { prst, ...(rot ? { rot } : {}), ...(fov ? { fov } : {}) }
         break
@@ -99,8 +114,8 @@ export function shape3dEditOf(payload: string | undefined): Shape3dEdit | null {
           break
         }
         if (!record(v)) return null
-        const rig = name(v.rig)
-        const dir = v.dir === undefined ? 't' : name(v.dir)
+        const rig = lightRig(v.rig)
+        const dir = v.dir === undefined ? 't' : lightDir(v.dir)
         const rot = rotOf(v.rot)
         if (!rig || !dir || rot === false) return null
         patch.lightRig = { rig, dir, ...(rot ? { rot } : {}) }
@@ -114,8 +129,8 @@ export function shape3dEditOf(payload: string | undefined): Shape3dEdit | null {
         break
       }
       case 'material': {
-        if (v !== null && !name(v)) return null
-        patch.material = v === null ? null : name(v)!
+        if (v !== null && !material(v)) return null
+        patch.material = v === null ? null : material(v)!
         break
       }
       case 'extrusion': {
@@ -159,9 +174,37 @@ export function shape3dEditOf(payload: string | undefined): Shape3dEdit | null {
   return { patch, ...(flatText !== undefined ? { flatText } : {}) }
 }
 
-/** a box Format Shape's 3-D applies to: a shape or a text box, not a line, not one kept read-only */
+/**
+ * A box Format Shape's 3-D applies to: a shape or a text box, not a line, not
+ * one kept read-only; and a picture drawn as a box of its paragraph (read-only
+ * for its text alone) whose drawing holds it alone. Not a member of a group,
+ * shape or picture: the save finds a box by its own drawing, which a group's
+ * members share, so an edit would be shown and then lost (a group's 3-D is
+ * still drawn).
+ */
 export function takes3d(box: TextboxDisplay | undefined): boolean {
-  return !!box && !box.readOnly && !isStraightLineKind(box.prst)
+  if (!box || box.grouped || isStraightLineKind(box.prst)) return false
+  if (box.picture) return box.drawingIndex !== undefined && !box.no3d
+  return !box.readOnly
+}
+
+/**
+ * Whether a picture node takes Format Picture's 3-D: a picture in a line of
+ * text or an image block whose drawing has one DrawingML picture of its own
+ * to write it into (singlePictureSpPr). A legacy VML picture, an embedded
+ * object's preview, a rule or a picture group would show the edit and lose
+ * it on save. A picture put in here has no drawing yet: the one it is given
+ * takes it.
+ */
+export function pictureNodeTakes3d(node: PmNode): boolean {
+  if (node.type.name === 'docInlineImage') {
+    // a rule has no picture; a picture group's members are drawn flat as its layers
+    if (node.attrs.rule || node.attrs.layers || !node.attrs.dataUrl) return false
+    return !node.attrs.xml || singlePictureSpPr(String(node.attrs.xml)) !== undefined
+  }
+  if (node.type.name === 'docProtected' && node.attrs.blockType === 'image')
+    return !!node.attrs.imageDataUrl && !node.attrs.imageNo3d
+  return false
 }
 
 /** the selected box Format Shape's 3-D reads and writes, if the selection is one */
@@ -187,16 +230,12 @@ export function selected3dPicture(editor: Editor): Picture3dTarget | null {
   const sel = editor.state.selection
   if (!(sel instanceof NodeSelection)) return null
   const { node } = sel
-  if (node.type.name === 'docInlineImage') {
-    // a rule has no picture; a picture group's members are drawn flat as its layers
-    if (node.attrs.rule || node.attrs.layers || !node.attrs.dataUrl) return null
-    return { pos: sel.from, key: 'scene3d', attrs: node.attrs }
+  if (!pictureNodeTakes3d(node)) return null
+  return {
+    pos: sel.from,
+    key: node.type.name === 'docInlineImage' ? 'scene3d' : 'imageScene3d',
+    attrs: node.attrs,
   }
-  if (node.type.name === 'docProtected' && node.attrs.blockType === 'image') {
-    if (!node.attrs.imageDataUrl) return null
-    return { pos: sel.from, key: 'imageScene3d', attrs: node.attrs }
-  }
-  return null
 }
 
 /**
@@ -213,14 +252,21 @@ export function selectedShape3d(
       picture: true,
     }
   const sel = selected3dBox(editor)
-  return sel ? { scene3d: sel.box.scene3d } : null
+  if (!sel) return null
+  return sel.box.picture
+    ? { scene3d: sel.box.scene3d, picture: true }
+    : { scene3d: sel.box.scene3d }
 }
 
-/** the box after an edit: its 3-D patched, Keep text flat set where there is 3-D to keep it from */
+/**
+ * The box after an edit: its 3-D patched, Keep text flat set where there is
+ * 3-D to keep it from and text to keep (a picture box has none: the file
+ * would not hold it).
+ */
 export function boxWith3d(box: TextboxDisplay, edit: Shape3dEdit): TextboxDisplay {
   const { scene3d: cur, ...rest } = box
   let next = has3dPatch(edit.patch) ? applyShape3dPatch(cur, edit.patch) : cur
-  if (next && edit.flatText !== undefined) {
+  if (next && edit.flatText !== undefined && !box.picture) {
     const { flatText: _was, ...scene } = next
     next = edit.flatText ? { ...scene, flatText: true } : scene
   }

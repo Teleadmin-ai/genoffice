@@ -4,7 +4,7 @@ import { attrsOf, childrenOf, findChild, nameOf, xmlParser, type XNode } from '.
 import { EMU_PER_PX } from './parse-xml-text'
 import { placedOutsideGroup, type GroupXfrm } from './group-drawings'
 import { DEFAULT_THEME_COLORS } from './theme'
-import { isDefaultScene } from './shape-3d'
+import { isDefaultScene, singlePictureSpPr } from './shape-3d'
 import type {
   SectionSettings,
   TextGlow,
@@ -327,15 +327,6 @@ export function shapeScene3d(
   if ((!ownScene && scene) || (!ownSp3d && sp3d)) out.themed = true
   if (bodyPr && findChild(bodyPr, 'a:flatTx')) out.flatText = true
   return out
-}
-
-/**
- * The pic:spPr of a drawing's one picture; undefined when the drawing holds
- * none or several (a picture group: each member has its own).
- */
-export function singlePictureSpPr(drawingXml: string): string | undefined {
-  const all = drawingXml.match(/<pic:spPr\b[^>]*?(?:\/>|>[\s\S]*?<\/pic:spPr>)/g)
-  return all?.length === 1 ? all[0] : undefined
 }
 
 /**

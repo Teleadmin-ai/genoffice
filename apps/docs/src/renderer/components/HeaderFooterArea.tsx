@@ -61,7 +61,7 @@ import { hfEditablePara, mountHfEditor, type HfEditorHandle } from '../editor/hf
 import { dkStyleProps } from '../editor/dark-page'
 import { INLINE_RULE_CLASS, inlineRuleStyle } from '../editor/inline-rule'
 import { runPictureCrop, runPictureCropStyle } from '../editor/image-rotation'
-import { picture3dStyle } from '../editor/shape-3d'
+import { picture3dStyle, type Picture3dStyle } from '../editor/shape-3d'
 import { declsToStyle } from '../editor/run-typography'
 import { textColorValue } from '../editor/text-color'
 import { declStyle, textFillDecls } from '../editor/text-effects'
@@ -321,10 +321,13 @@ export function HeaderFooterArea({
                 src={img.dataUrl}
                 alt=""
                 draggable={false}
-                style={{
-                  ...(img.widthPx ? { width: img.widthPx } : {}),
-                  ...(img.heightPx ? { height: img.heightPx } : {}),
-                }}
+                style={with3d(
+                  {
+                    ...(img.widthPx ? { width: img.widthPx } : {}),
+                    ...(img.heightPx ? { height: img.heightPx } : {}),
+                  },
+                  hfPicture3d(img),
+                )}
               />
             ))}
         </div>
@@ -365,6 +368,38 @@ export function hfEditorSlot(paras: HfParagraph[]): number {
   return i === -1 ? paras.length : i
 }
 
+/**
+ * Format Picture > 3-D on a strip picture, drawn as in the body
+ * (picture3dStyle): the picture becomes the background of its box, crop
+ * included, under the faces. `runCrop`: the crop a picture in a line of text
+ * keeps in its xml.
+ */
+function hfPicture3d(
+  img: Pick<HfImage, 'dataUrl' | 'widthPx' | 'heightPx' | 'scene3d' | 'crop'>,
+  runCrop?: HfImage['crop'] | null,
+): Picture3dStyle | null {
+  return img.widthPx && img.heightPx
+    ? picture3dStyle({
+        src: img.dataUrl,
+        widthPx: img.widthPx,
+        heightPx: img.heightPx,
+        scene3d: img.scene3d,
+        crop: img.crop ?? runCrop,
+      })
+    : null
+}
+
+/** a strip picture's style with its 3-D: what places it turns it first, then the front's map */
+function with3d(style: React.CSSProperties, fx3d: Picture3dStyle | null): React.CSSProperties {
+  if (!fx3d) return style
+  const transform = [style.transform, ...fx3d.transform].filter(Boolean).join(' ')
+  return {
+    ...style,
+    ...(fx3d.decls.length ? declsToStyle(fx3d.decls) : {}),
+    ...(transform ? { transform } : {}),
+  }
+}
+
 export function HfContent({
   kind,
   paras,
@@ -390,30 +425,24 @@ export function HfContent({
   })
   const runImg = (image: NonNullable<Run['image']>, imgClass: string) => {
     const src = image.vectorUrl ?? image.dataUrl
-    // Format Picture > 3-D, drawn as in the body: the picture becomes the
-    // background of its box (crop included), under the faces
-    const fx3d =
-      image.widthPx && image.heightPx && !image.layers
-        ? picture3dStyle({
-            src,
-            widthPx: image.widthPx,
-            heightPx: image.heightPx,
-            scene3d: image.scene3d,
-            crop: runPictureCrop(image),
-          })
-        : null
+    const fx3d = image.layers
+      ? null
+      : hfPicture3d({ ...image, dataUrl: src }, runPictureCrop(image))
     return (
       <img
         className={imgClass}
         src={src}
         alt=""
         draggable={false}
-        style={{
-          ...(image.widthPx ? { width: image.widthPx } : {}),
-          ...(image.heightPx ? { height: image.heightPx } : {}),
-          ...(fx3d?.decls.length ? declsToStyle(fx3d.decls) : runPictureCropStyle(image)),
-          ...(fx3d?.transform.length ? { transform: fx3d.transform.join(' ') } : {}),
-        }}
+        style={with3d(
+          {
+            ...(image.widthPx ? { width: image.widthPx } : {}),
+            ...(image.heightPx ? { height: image.heightPx } : {}),
+            // in 3-D the picture's background carries the crop
+            ...(fx3d?.decls.length ? {} : runPictureCropStyle(image)),
+          },
+          fx3d,
+        )}
       />
     )
   }
@@ -629,14 +658,17 @@ export function HfContent({
         src={img.dataUrl}
         alt=""
         draggable={false}
-        style={hfAnchoredImgStyle(
-          img,
-          boxGeom,
-          hfRowBoxLeftPx(
-            paras[img.anchorPara!].row,
-            hfRowGeomOf(kind, boxGeom),
-            img.posHRel === 'margin',
+        style={with3d(
+          hfAnchoredImgStyle(
+            img,
+            boxGeom,
+            hfRowBoxLeftPx(
+              paras[img.anchorPara!].row,
+              hfRowGeomOf(kind, boxGeom),
+              img.posHRel === 'margin',
+            ),
           ),
+          hfPicture3d(img),
         )}
       />
     )

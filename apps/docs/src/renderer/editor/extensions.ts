@@ -4612,6 +4612,8 @@ export const DocProtected = Node.create({
       imageBorder: { default: null as { color: string; widthPt: number } | null },
       /** Format Picture > 3-D (pic:spPr a:scene3d + a:sp3d); the save writes what differs from the file's */
       imageScene3d: { default: null as TextboxScene3D | null, rendered: false },
+      /** the file's drawing has no one DrawingML picture to write that 3-D into (VML, a group, a fallback) */
+      imageNo3d: { default: false, rendered: false },
       /** replacement bytes for an original image (crop/background removal/replace):
        *  the drawing XML — and with it docxIndex, wrap and position — survives */
       imageReplace: { default: null as { base64: string; mime: string } | null },

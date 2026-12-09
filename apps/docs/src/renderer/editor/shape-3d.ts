@@ -65,6 +65,13 @@ function scaleNormPath(d: string, w: number, h: number): string {
     .join(' ')
 }
 
+/** a preset whose outline is its box: no outline, rect, or the flowchart's Process */
+function isRectPreset(
+  prst: string | undefined,
+): prst is undefined | '' | 'rect' | 'flowChartProcess' {
+  return !prst || prst === 'rect' || prst === 'flowChartProcess'
+}
+
 /** The shape's outline as closed rings (local px), the input the 3-D mesh takes. */
 export function outlineRings(box: TextboxDisplay, w: number, h: number): number[][] {
   const rect = [[0, 0, w, 0, w, h, 0, h]]
@@ -74,7 +81,7 @@ export function outlineRings(box: TextboxDisplay, w: number, h: number): number[
   const flatten = (d: string) => (/[Aa]/.test(d) ? rect : flattenSvgPath(d))
   let rings: number[][]
   if (custom) rings = flatten(scaleNormPath(custom, w, h))
-  else if (!box.prst || box.prst === 'rect' || box.prst === 'flowChartProcess') rings = rect
+  else if (isRectPreset(box.prst)) rings = rect
   else if (box.prst === 'ellipse') rings = [ellipseRing(w, h)]
   else if (box.prst === 'roundRect' || box.prst === 'flowChartAlternateProcess')
     rings = [roundRectRing(w, h, Math.min(w, h) * 0.16667)]
@@ -136,8 +143,10 @@ function tiltWarp(
   return [t.a, t.c, cx - t.a * cx - t.c * cy, t.b, t.d, cy - t.b * cx - t.d * cy, 0, 0, 1]
 }
 
+const IDENTITY3 = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+
 /** m · n, row-major 3x3 */
-export function mul3(m: number[], n: number[]): number[] {
+function mul3(m: number[], n: number[]): number[] {
   const out: number[] = []
   for (let r = 0; r < 3; r++)
     for (let c = 0; c < 3; c++)
@@ -146,8 +155,22 @@ export function mul3(m: number[], n: number[]): number[] {
 }
 
 /** the mirror of a box about its middle (a picture box turned over whole) */
-export function mirror3(flipH: boolean, flipV: boolean, w: number, h: number): number[] {
+function mirror3(flipH: boolean, flipV: boolean, w: number, h: number): number[] {
   return [flipH ? -1 : 1, 0, flipH ? w : 0, 0, flipV ? -1 : 1, flipV ? h : 0, 0, 0, 1]
+}
+
+/**
+ * The front's map of a picture turned over whole: the mirror goes into the
+ * map, so the faces, drawn through its inverse, undo it as well
+ */
+export function mirroredWarp(
+  warp: number[] | undefined,
+  flipH: boolean,
+  flipV: boolean,
+  w: number,
+  h: number,
+): number[] {
+  return mul3(warp ?? IDENTITY3, mirror3(flipH, flipV, w, h))
 }
 
 function invert3(m: number[]): number[] | null {
@@ -325,7 +348,7 @@ function picture3dRender(
   h: number,
 ): Shape3dRender | null {
   // a picture cut to a preset outline is clipped by that outline, walls and all
-  if (box.prst && !box.pathData && box.prst !== 'rect') return null
+  if (!box.pathData && !isRectPreset(box.prst)) return null
   const strokeWidthPx = box.borderColor ? (box.borderWidthPx ?? 0.75) : 0
   const result = pictureProjection({
     scene,
@@ -568,9 +591,8 @@ export function picture3dStyle(p: {
       ? { transform: [...rotate, ...flips], decls: [], faces: '' }
       : null
   }
-  // the picture turns over whole: the mirror goes into the front's map, so the faces undo it
-  const warp =
-    p.flipH || p.flipV ? mul3(r.warp ?? IDENTITY3, mirror3(!!p.flipH, !!p.flipV, w, h)) : r.warp
+  // the picture turns over whole
+  const warp = p.flipH || p.flipV ? mirroredWarp(r.warp, !!p.flipH, !!p.flipV, w, h) : r.warp
   const css = shape3dCss(r.extrusion, w, h, warp, { pictureFront: true })
   if (!css) return null
   return {
@@ -608,5 +630,3 @@ function pictureBackground(
   const sh = h / keepH
   return `background:${url} ${R(-crop.l * sw)}px ${R(-crop.t * sh)}px / ${R(sw)}px ${R(sh)}px no-repeat`
 }
-
-const IDENTITY3 = [1, 0, 0, 0, 1, 0, 0, 0, 1]

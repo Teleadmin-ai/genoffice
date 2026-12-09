@@ -5,13 +5,20 @@
  * command (ribbon galleries, 3-D Options) and setShape3d (agent, MCP), and the
  * save writes what changed into the picture's own pic:spPr.
  */
-import { createElement } from 'react'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import JSZip from 'jszip'
 import { Editor } from '@tiptap/core'
 import { NodeSelection } from '@tiptap/pm/state'
-import { parseDocx, saveDocx, type TextboxScene3D } from '@genoffice/docx-engine'
+import {
+  parseDocx,
+  saveDocx,
+  type HfImage,
+  type TextboxDisplay,
+  type TextboxScene3D,
+} from '@genoffice/docx-engine'
 import { buildDocx } from '../../../packages/docx-engine/tests/helpers/build-docx'
 import { executeOps } from '../src/renderer/ai/ops'
 import { shape3dEditFromDialog, draftOf } from '../src/renderer/components/Shape3dDialog'
@@ -19,8 +26,9 @@ import { blocksToPmDoc, pmDocToSavePlan, type PmNode } from '../src/renderer/edi
 import { editorExtensions } from '../src/renderer/editor/extensions'
 import { picture3dStyle } from '../src/renderer/editor/shape-3d'
 import { declsToStyle } from '../src/renderer/editor/run-typography'
-import { selectedShape3d } from '../src/renderer/editor/shape-3d-edit'
-import { HfContent } from '../src/renderer/components/HeaderFooterArea'
+import { boxWith3d, selectedShape3d } from '../src/renderer/editor/shape-3d-edit'
+import { selectBoxAt } from '../src/renderer/editor/selected-box'
+import { HeaderFooterArea, HfContent } from '../src/renderer/components/HeaderFooterArea'
 import { makeGapHfEl, type HfStripGeom } from '../src/renderer/editor/hf-dom'
 import { bevelPick, rotationPick } from '../src/renderer/editor/shape-3d-presets'
 import { commandRunner } from './helpers/ribbon-props'
@@ -227,6 +235,138 @@ describe('a picture in a line of text', () => {
   })
 })
 
+describe('a picture drawn as a box of its paragraph', () => {
+  /** a text box and a picture anchored in one paragraph: the picture becomes a box beside it */
+  const anchored = (id: number, uri: string, inner: string) =>
+    '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" ' +
+    'relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">' +
+    '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>' +
+    '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+    `<wp:extent cx="${200 * EMU}" cy="${100 * EMU}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+    `<wp:docPr id="${id}" name="Drawing ${id}"/><wp:cNvGraphicFramePr/>` +
+    `<a:graphic><a:graphicData uri="${uri}">${inner}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`
+  const body =
+    '<w:p>' +
+    anchored(
+      7,
+      'http://schemas.microsoft.com/office/word/2010/wordprocessingShape',
+      '<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr>' +
+        `<a:xfrm><a:off x="0" y="0"/><a:ext cx="${200 * EMU}" cy="${100 * EMU}"/></a:xfrm>` +
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr>' +
+        '<wps:txbx><w:txbxContent><w:p><w:r><w:t>Card</w:t></w:r></w:p></w:txbxContent></wps:txbx>' +
+        '<wps:bodyPr/></wps:wsp>',
+    ) +
+    pictureDrawing('')
+      .replace('<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">', '')
+      .replace(/<\/wp:inline><\/w:drawing>$/, '')
+      .replace(/^[\s\S]*?(<a:graphic )/, '$1')
+      .replace(
+        /^<a:graphic [^>]*><a:graphicData [^>]*>([\s\S]*)<\/a:graphicData><\/a:graphic>$/,
+        (_m, inner: string) =>
+          anchored(8, 'http://schemas.openxmlformats.org/drawingml/2006/picture', inner),
+      ) +
+    '</w:p><w:p><w:r><w:t>Text</w:t></w:r></w:p>'
+
+  it('takes the galleries, as Format Picture, and saves into its own pic:spPr', async () => {
+    const doc = await open(body)
+    let pos = -1
+    doc.editor.state.doc.forEach((node, at) => {
+      if (pos < 0 && node.type.name === 'docProtected' && node.attrs.textboxes) pos = at
+    })
+    const boxes = doc.editor.state.doc.nodeAt(pos)!.attrs.textboxes as TextboxDisplay[]
+    const index = boxes.findIndex((b) => b.picture)
+    expect(index).toBeGreaterThanOrEqual(0)
+    doc.editor.view.dispatch(selectBoxAt(doc.editor.state.tr, pos, index))
+    expect(selectedShape3d(doc.editor)).toEqual({ scene3d: undefined, picture: true })
+    commandRunner(doc.editor)('shape-3d', JSON.stringify(rotationPick('isometricLeftDown')))
+    const { xml, again } = await doc.save()
+    expect(xml).toContain(
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+        '<a:scene3d><a:camera prst="isometricLeftDown"/><a:lightRig rig="threePt" dir="t"/></a:scene3d>' +
+        '</pic:spPr>',
+    )
+    const box = again.blocks.flatMap((b) => b.textboxes ?? []).find((b) => b.picture)
+    expect(box?.scene3d?.cameraPreset).toBe('isometricLeftDown')
+    // it has no text to keep flat, and its file could not say so
+    expect(boxWith3d(box!, { patch: {}, flatText: true }).scene3d?.flatText).toBeUndefined()
+    doc.editor.destroy()
+  })
+})
+
+describe('a picture whose file has no place for 3-D', () => {
+  const vml =
+    '<w:pict><v:shape id="p1" style="width:100pt;height:50pt" type="#_x0000_t75">' +
+    '<v:imagedata r:id="rId10" o:title=""/></v:shape></w:pict>'
+  const pic = (id: number, x: number) =>
+    `<pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="p${id}"/><pic:cNvPicPr/></pic:nvPicPr>` +
+    '<pic:blipFill><a:blip r:embed="rId10"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+    `<pic:spPr><a:xfrm><a:off x="${x * EMU}" y="0"/><a:ext cx="${100 * EMU}" cy="${50 * EMU}"/></a:xfrm>` +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+  /** two pictures grouped, anchored to the paragraph */
+  const group =
+    '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" ' +
+    'relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">' +
+    '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>' +
+    '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+    `<wp:extent cx="${220 * EMU}" cy="${50 * EMU}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+    '<wp:docPr id="4" name="Group 4"/><wp:cNvGraphicFramePr/>' +
+    '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup">' +
+    '<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/>' +
+    `<a:ext cx="${220 * EMU}" cy="${50 * EMU}"/><a:chOff x="0" y="0"/><a:chExt cx="${220 * EMU}" cy="${50 * EMU}"/>` +
+    `</a:xfrm></wpg:grpSpPr>${pic(5, 0)}${pic(6, 120)}</wpg:wgp>` +
+    '</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
+
+  // Word offers no 3-D for them either: an edit would be drawn, then lost on save
+  it.each([
+    ['a legacy VML picture alone in its paragraph', `<w:p><w:r>${vml}</w:r></w:p>`, 'docProtected'],
+    [
+      'a legacy VML picture in a line of text',
+      `<w:p><w:r><w:t xml:space="preserve">Before </w:t></w:r><w:r>${vml}</w:r></w:p>`,
+      'docInlineImage',
+    ],
+    ['a group of pictures alone in its paragraph', `<w:p>${group}</w:p>`, 'docProtected'],
+  ])('offers none for %s', async (_name, body, kind) => {
+    const doc = await open(body)
+    const { pos, block } = doc.find(kind)
+    expect(pos).toBeGreaterThanOrEqual(0)
+    doc.select(pos)
+    expect(selectedShape3d(doc.editor)).toBeNull()
+    const outcome = executeOps(doc.editor, [
+      { op: 'setShape3d', target: { blockIndexes: [block] }, bevel: 'circle' },
+    ])
+    expect(outcome.ok).toBe(false)
+    expect(outcome.error).toMatch(/legacy VML pictures, groups and their members do not/)
+    doc.editor.destroy()
+  })
+
+  it('offers none for the box a group of pictures is drawn as beside a text box', async () => {
+    const card =
+      '<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" ' +
+      'relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">' +
+      '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>' +
+      '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+      `<wp:extent cx="${100 * EMU}" cy="${50 * EMU}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+      '<wp:docPr id="7" name="Text Box 7"/><wp:cNvGraphicFramePr/>' +
+      '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">' +
+      '<wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr>' +
+      `<a:xfrm><a:off x="0" y="0"/><a:ext cx="${100 * EMU}" cy="${50 * EMU}"/></a:xfrm>` +
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr>' +
+      '<wps:txbx><w:txbxContent><w:p><w:r><w:t>Card</w:t></w:r></w:p></w:txbxContent></wps:txbx>' +
+      '<wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
+    const doc = await open(`<w:p>${card}${group}</w:p><w:p><w:r><w:t>Text</w:t></w:r></w:p>`)
+    let pos = -1
+    doc.editor.state.doc.forEach((node, at) => {
+      if (pos < 0 && node.type.name === 'docProtected' && node.attrs.textboxes) pos = at
+    })
+    const boxes = doc.editor.state.doc.nodeAt(pos)!.attrs.textboxes as TextboxDisplay[]
+    const whole = boxes.findIndex((b) => b.picture && !b.grouped)
+    expect(whole).toBeGreaterThanOrEqual(0)
+    doc.editor.view.dispatch(selectBoxAt(doc.editor.state.tr, pos, whole))
+    expect(selectedShape3d(doc.editor)).toBeNull()
+    doc.editor.destroy()
+  })
+})
+
 describe('setShape3d on pictures', () => {
   it('puts 3-D on the image block a target names, with its distance from ground', async () => {
     const doc = await open(`<w:p><w:r>${pictureDrawing('')}</w:r></w:p>`)
@@ -249,6 +389,13 @@ describe('setShape3d on pictures', () => {
     const { again } = await doc.save()
     const saved = again.blocks.find((b) => b.type === 'image')?.imageScene3d
     expect(saved).toEqual(doc.attr(pos, 'imageScene3d'))
+    // reset takes every part off, the distance from ground among them
+    const reset = executeOps(doc.editor, [
+      { op: 'setShape3d', target: { blockIndexes: [block] }, reset: true },
+    ])
+    expect(reset.ok).toBe(true)
+    expect(reset.results[0]?.changed).toBe(1)
+    expect(doc.attr(pos, 'imageScene3d')).toBeUndefined()
     doc.editor.destroy()
   })
 
@@ -365,6 +512,52 @@ describe('a picture in a header or footer line', () => {
     expect(img).toContain('border-image-source:url(&quot;data:image/svg+xml,')
     expect(img).toContain('padding:20px 40px')
     expect(img).toContain('box-sizing:border-box')
+  })
+
+  it('is drawn in 3-D alone on its line and anchored to a paragraph, the anchor turning it first', () => {
+    // the strip reads live stores (no server snapshot): rendered in the page as the app does
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    act(() =>
+      root.render(
+        createElement(HeaderFooterArea, {
+          kind: 'header',
+          value: { text: '', paras: [] },
+          images: [{ dataUrl: src, widthPx: 80, heightPx: 40, scene3d }],
+          onCommit: () => {},
+        }),
+      ),
+    )
+    // jsdom's CSS parser drops border-image (see imgStyleOf): what is left pins the 3-D box
+    const lone = host.querySelector<HTMLImageElement>('.page-hf-images img')!
+    expect(lone.style.padding).toBe('20px 40px')
+    expect(lone.style.boxSizing).toBe('border-box')
+    expect(lone.style.backgroundImage).toContain(src)
+    act(() => root.unmount())
+    const anchored: HfImage = {
+      dataUrl: src,
+      widthPx: 80,
+      heightPx: 40,
+      scene3d: { ...scene3d, cameraPreset: 'isometricLeftDown', extrusionEmu: 76200 },
+      floating: true,
+      anchorPara: 0,
+      posVRel: 'paragraph',
+      posYPx: 4,
+      posXPx: 10,
+    }
+    const html = renderToStaticMarkup(
+      createElement(HfContent, {
+        kind: 'header',
+        paras: [{ runs: [{ text: 'Header' }] }],
+        images: [anchored],
+        display: (t: string) => t,
+        boxGeom: geom,
+      }),
+    )
+    const img = /<img[^>]*border-image-source[^>]*>/.exec(html)?.[0] ?? ''
+    expect(img).toContain('padding:20px 40px')
+    // the isometric camera's map comes after whatever places the picture
+    expect(img).toMatch(/transform:[^;"]*matrix\(/)
   })
 
   it('is drawn in 3-D by the strip painted outside React too', () => {

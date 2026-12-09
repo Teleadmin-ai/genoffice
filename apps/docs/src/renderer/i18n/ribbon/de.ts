@@ -1870,7 +1870,6 @@ export const de = {
   paneEffContourSize: 'Konturgröße',
   paneEffAngle: 'Winkel',
   ribbonShape3d: '3D-Effekte',
-  ribbonShape3dTip: 'Abschrägung, Tiefe und 3D-Drehung der Form',
   ribbonS3dDepth: 'Tiefe',
   ribbonS3dDepthSize: 'Tiefengröße',
   ribbonS3dMaterial: 'Material',

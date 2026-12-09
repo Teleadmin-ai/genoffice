@@ -1835,7 +1835,6 @@ export const ar = {
   paneEffContourSize: 'حجم المحيط',
   paneEffAngle: 'الزاوية',
   ribbonShape3d: 'تأثيرات ثلاثية الأبعاد',
-  ribbonShape3dTip: 'المجسم المشطوف والعمق والاستدارة ثلاثية الأبعاد للشكل',
   ribbonS3dDepth: 'العمق',
   ribbonS3dDepthSize: 'حجم العمق',
   ribbonS3dMaterial: 'المادة',

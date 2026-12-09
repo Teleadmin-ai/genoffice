@@ -31,6 +31,7 @@ import {
   patchPicture3d,
   patchShapeStyles,
   shape3dPatchOf,
+  singlePictureSpPr,
   type ShapeStylePatch,
   type RelSize,
   type TextboxSizePatch,
@@ -626,6 +627,8 @@ function blockToPmNode(
           imageFlipV: block.imageFlipV ?? false,
           imageBorder: block.imageBorder ?? null,
           imageScene3d: block.imageScene3d ?? null,
+          imageNo3d:
+            block.type === 'image' && !!block.originalXml && !singlePictureSpPr(block.originalXml),
           table: displayTable(block.table ?? null, rowCapTwips, budget, options),
           fieldDisplay: block.fieldDisplay ?? null,
           diagramDisplay: block.diagramDisplay ?? null,

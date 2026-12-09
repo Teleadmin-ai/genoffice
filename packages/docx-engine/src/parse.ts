@@ -214,6 +214,7 @@ import {
   type GroupCtm,
   type ResolvedAnchorPos,
 } from './parse-drawing-geometry'
+import { singlePictureSpPr } from './shape-3d'
 import {
   IMAGE_RUN_CHILDREN,
   JC_ALIGN,
@@ -3560,7 +3561,8 @@ function extractTextboxes(
         findChild(shape, 'wps:bodyPr'),
       )
       if (scene3d) box.scene3d = scene3d
-      if (styleEffect?.scene3d) box.themeEffect3d = true
+      // a style with either part of its own shows through what the shape leaves unsaid
+      if (styleEffect) box.themeEffect3d = true
       const ext = findChild(xfrm ?? {}, 'a:ext')
       const cx = ext ? parseInt(attrsOf(ext)['cx'] ?? '', 10) : NaN
       if (Number.isFinite(cx) && cx > 0) box.widthPx = Math.round((cx * scaleX) / EMU_PER_PX)
@@ -3997,6 +3999,9 @@ function extractTextboxes(
       }
       if (Number.isFinite(rot) && rot !== 0) box.rotDeg = Math.round(rot / 60000)
       applyXfrmFlips(box, attrsOf(xfrm ?? {}))
+      // Format Picture > 3-D, drawn like a picture-filled shape's
+      const scene3d = shapeScene3d(findChild(node, 'pic:spPr'), ctx.themeColors)
+      if (scene3d) box.scene3d = scene3d
       if (ctm) {
         const off = attrsOf(findChild(xfrm ?? {}, 'a:off') ?? {})
         const x = parseInt(off['x'] ?? '', 10)
@@ -4092,6 +4097,11 @@ function extractTextboxes(
         // Word clips the photo to its preset geometry (rounded, flowchart...)
         const picPrst = /<a:prstGeom\b[^>]*\bprst="([^"]+)"/.exec(picSpPr)?.[1]
         if (picPrst && picPrst !== 'rect') box.prst = picPrst
+        // Format Picture > 3-D, drawn like a picture-filled shape's
+        const scene3d = pictureScene3d(frag, ctx.themeColors)
+        if (scene3d) box.scene3d = scene3d
+        // a group's pictures (drawn as its members) leave the box no one pic:spPr to write into
+        if (!singlePictureSpPr(frag)) box.no3d = true
         applyAnchor(box, meta, pagePos)
         out.push(box)
       }
@@ -7090,6 +7100,7 @@ async function hfImages(
   partPath: string,
   partXml: string,
   paras?: HfParagraph[],
+  theme?: ThemeColors | null,
 ): Promise<HfImage[]> {
   if (
     !partXml.includes('<a:blip') &&
@@ -7198,7 +7209,7 @@ async function hfImages(
       }
       if (crop.l || crop.t || crop.r || crop.b) image.crop = crop
     }
-    const scene3d = pictureScene3d(frag)
+    const scene3d = pictureScene3d(frag, theme)
     if (scene3d) image.scene3d = scene3d
     if (/<wp:anchor[\s>]/.test(frag)) {
       image.floating = true
@@ -8205,7 +8216,10 @@ async function readHeaderFooterPart(
     themeFonts,
     resolver,
   )
-  const images = bindHfImageAnchors(await hfImages(zip, path, xml, content.paras), content.paras)
+  const images = bindHfImageAnchors(
+    await hfImages(zip, path, xml, content.paras, theme),
+    content.paras,
+  )
   return images.length > 0 ? { ...content, images } : content
 }
 
@@ -8244,7 +8258,10 @@ async function parseAllHfParts(
       themeFonts,
       resolver,
     )
-    const images = bindHfImageAnchors(await hfImages(zip, path, xml, content.paras), content.paras)
+    const images = bindHfImageAnchors(
+      await hfImages(zip, path, xml, content.paras, theme),
+      content.paras,
+    )
     // a drawing dropped with a tracked deletion would shift the ordinals the save counts
     const linked =
       xml === raw && /\br:link\s*=/.test(xml)

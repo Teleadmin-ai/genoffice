@@ -1832,7 +1832,6 @@ export const th = {
   paneEffContourSize: 'ขนาดเส้นชั้นความสูง',
   paneEffAngle: 'มุม',
   ribbonShape3d: 'เอฟเฟกต์ 3 มิติ',
-  ribbonShape3dTip: 'ยกนูน ความลึก และการหมุน 3 มิติของรูปร่าง',
   ribbonS3dDepth: 'ความลึก',
   ribbonS3dDepthSize: 'ขนาดความลึก',
   ribbonS3dMaterial: 'วัสดุ',

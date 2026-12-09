@@ -1863,7 +1863,6 @@ export const ja = {
   paneEffContourSize: '輪郭のサイズ',
   paneEffAngle: '角度',
   ribbonShape3d: '3-D 効果',
-  ribbonShape3dTip: '図形の面取り、奥行き、3-D 回転',
   ribbonS3dDepth: '奥行き',
   ribbonS3dDepthSize: '奥行きのサイズ',
   ribbonS3dMaterial: '質感',

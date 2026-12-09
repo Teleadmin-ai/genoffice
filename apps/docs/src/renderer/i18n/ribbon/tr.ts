@@ -1858,7 +1858,6 @@ export const tr = {
   paneEffContourSize: 'Kontur boyutu',
   paneEffAngle: 'Açı',
   ribbonShape3d: '3B Efektleri',
-  ribbonShape3dTip: 'Şeklin eğimi, derinliği ve 3B döndürmesi',
   ribbonS3dDepth: 'Derinlik',
   ribbonS3dDepthSize: 'Derinlik boyutu',
   ribbonS3dMaterial: 'Malzeme',

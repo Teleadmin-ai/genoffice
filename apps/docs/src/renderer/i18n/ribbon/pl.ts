@@ -1858,7 +1858,6 @@ export const pl = {
   paneEffContourSize: 'Rozmiar konturu',
   paneEffAngle: 'Kąt',
   ribbonShape3d: 'Efekty 3-W',
-  ribbonShape3dTip: 'Skos, głębokość i obrót 3-W kształtu',
   ribbonS3dDepth: 'Głębokość',
   ribbonS3dDepthSize: 'Rozmiar głębokości',
   ribbonS3dMaterial: 'Materiał',

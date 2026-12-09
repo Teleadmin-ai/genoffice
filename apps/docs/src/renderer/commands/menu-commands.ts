@@ -2448,7 +2448,7 @@ export const MENU_COMMAND_HANDLERS: Record<ActionCommandId, Handler> = {
     const edit = shape3dEditOf(payload)
     if (edit) setSelectedShape3d(editor, edit)
   }),
-  // Format Shape's 3-D Format and 3-D Rotation, on the selected shape
+  // the 3-D Format and 3-D Rotation dialog: Format Shape's on a shape, Format Picture's on a picture
   'shape-3d-options': inserting((editor, _payload, host) => {
     if (selectedShape3d(editor)) host.openDialog('shape3d')
   }),

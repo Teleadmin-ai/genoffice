@@ -1847,7 +1847,6 @@ export const en = {
   paneEffContourSize: 'Contour size',
   paneEffAngle: 'Angle',
   ribbonShape3d: '3-D Effects',
-  ribbonShape3dTip: 'Bevel, depth and 3-D rotation of the shape',
   ribbonS3dDepth: 'Depth',
   ribbonS3dDepthSize: 'Depth size',
   ribbonS3dMaterial: 'Material',

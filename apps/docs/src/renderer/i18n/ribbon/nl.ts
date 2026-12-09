@@ -1869,7 +1869,6 @@ export const nl = {
   paneEffContourSize: 'Contourgrootte',
   paneEffAngle: 'Hoek',
   ribbonShape3d: '3D-effecten',
-  ribbonShape3dTip: 'Schuine rand, diepte en 3D-draaiing van de vorm',
   ribbonS3dDepth: 'Diepte',
   ribbonS3dDepthSize: 'Dieptegrootte',
   ribbonS3dMaterial: 'Materiaal',

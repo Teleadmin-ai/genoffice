@@ -1856,7 +1856,6 @@ export const ko = {
   paneEffContourSize: '윤곽선 크기',
   paneEffAngle: '각도',
   ribbonShape3d: '3차원 효과',
-  ribbonShape3dTip: '도형의 입체 효과, 깊이 및 3차원 회전',
   ribbonS3dDepth: '깊이',
   ribbonS3dDepthSize: '깊이 크기',
   ribbonS3dMaterial: '재질',

@@ -1808,7 +1808,6 @@ export const zhTW = {
   paneEffContourSize: '輪廓線大小',
   paneEffAngle: '角度',
   ribbonShape3d: '立體效果',
-  ribbonShape3dTip: '圖案的浮凸、深度與立體旋轉',
   ribbonS3dDepth: '深度',
   ribbonS3dDepthSize: '深度大小',
   ribbonS3dMaterial: '材質',

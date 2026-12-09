@@ -6,13 +6,21 @@
  * writes what changed into the shape's wps:spPr. On screen the text and a
  * picture fill lie on the tilted face.
  */
-import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it, vi } from 'vitest'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { renderToStaticMarkup } from 'react-dom/server'
 import JSZip from 'jszip'
 import { Editor } from '@tiptap/core'
 import { parseDocx, saveDocx, type TextboxDisplay } from '@genoffice/docx-engine'
 import { buildDocx } from '../../../packages/docx-engine/tests/helpers/build-docx'
 import { executeOps } from '../src/renderer/ai/ops'
+import { shape3dOpEdit } from '../src/renderer/ai/shape-3d-ops'
 import {
+  Shape3dDialog,
   draftOf,
   sceneOfDraft,
   shape3dEditFromDialog,
@@ -22,7 +30,11 @@ import { editorExtensions } from '../src/renderer/editor/extensions'
 import { textboxBoxStyle } from '../src/renderer/editor/protected-render'
 import { selectBoxAt } from '../src/renderer/editor/selected-box'
 import { shape3dRender } from '../src/renderer/editor/shape-3d'
-import { selectedShape3d, shape3dEditOf } from '../src/renderer/editor/shape-3d-edit'
+import {
+  selectedShape3d,
+  shape3dEditOf,
+  type Shape3dEdit,
+} from '../src/renderer/editor/shape-3d-edit'
 import { NO_3D, bevelPick, rotationPick } from '../src/renderer/editor/shape-3d-presets'
 import { commandRunner } from './helpers/ribbon-props'
 
@@ -128,6 +140,27 @@ describe('the 3-D galleries and their command', () => {
     expect(shape3dEditOf('{"camera":{"prst":"perspectiveLeft","rot":{"lat":"x"}}}')).toBeNull()
     expect(shape3dEditOf('{"unknown":1}')).toBeNull()
     expect(shape3dEditOf('not json')).toBeNull()
+    // names outside the schema's lists, which Word would refuse the file for
+    expect(shape3dEditOf('{"camera":{"prst":"perspectiveSideways"}}')).toBeNull()
+    expect(shape3dEditOf('{"bevel":{"prst":"roundish"}}')).toBeNull()
+    expect(shape3dEditOf('{"material":"chrome"}')).toBeNull()
+    expect(shape3dEditOf('{"lightRig":{"rig":"neon"}}')).toBeNull()
+    expect(shape3dEditOf('{"lightRig":{"rig":"threePt","dir":"up"}}')).toBeNull()
+    // a field of view stops at 180 degrees, and is never turned around to fit
+    expect(shape3dEditOf('{"camera":{"prst":"perspectiveLeft","fov":12000000}}')).toBeNull()
+    expect(shape3dEditOf('{"camera":{"prst":"perspectiveLeft","fov":-600000}}')).toBeNull()
+    // the legacy names the lists leave out are the file's own, and stay writable
+    expect(
+      shape3dEditOf(
+        '{"material":"legacyMetal","lightRig":{"rig":"legacyHarsh3","dir":"br"},"camera":{"prst":"legacyObliqueTop","fov":10800000}}',
+      ),
+    ).toEqual({
+      patch: {
+        material: 'legacyMetal',
+        lightRig: { rig: 'legacyHarsh3', dir: 'br' },
+        camera: { prst: 'legacyObliqueTop', fov: 10800000 },
+      },
+    })
     expect(shape3dEditOf('{"extrusionColor":"#00ff00"}')).toEqual({
       patch: { extrusionColor: '#00FF00' },
     })
@@ -137,6 +170,54 @@ describe('the 3-D galleries and their command', () => {
     commandRunner(doc.editor)('shape-3d', '{"material":"metal","extrusion":-1}')
     expect(doc.box().scene3d).toEqual(before)
     doc.editor.destroy()
+  })
+
+  it('offers no 3-D for a member of a group, which the save could not find on its own', async () => {
+    const member = (id: number, x: number) =>
+      `<wps:wsp><wps:cNvPr id="${id}" name="Shape ${id}"/><wps:cNvSpPr/><wps:spPr>` +
+      `<a:xfrm><a:off x="${x * EMU}" y="0"/><a:ext cx="${100 * EMU}" cy="${50 * EMU}"/></a:xfrm>` +
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill></wps:spPr>' +
+      `<wps:txbx><w:txbxContent><w:p><w:r><w:t>Member ${id}</w:t></w:r></w:p></w:txbxContent></wps:txbx>` +
+      '<wps:bodyPr/></wps:wsp>'
+    const group =
+      '<w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" ' +
+      'relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">' +
+      '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>' +
+      '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+      `<wp:extent cx="${220 * EMU}" cy="${50 * EMU}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>` +
+      '<wp:docPr id="1" name="Group 1"/><wp:cNvGraphicFramePr/>' +
+      '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup">' +
+      '<wpg:wgp><wpg:cNvGrpSpPr/><wpg:grpSpPr><a:xfrm><a:off x="0" y="0"/>' +
+      `<a:ext cx="${220 * EMU}" cy="${50 * EMU}"/><a:chOff x="0" y="0"/><a:chExt cx="${220 * EMU}" cy="${50 * EMU}"/>` +
+      `</a:xfrm></wpg:grpSpPr>${member(2, 0)}${member(3, 120)}</wpg:wgp></a:graphicData></a:graphic></wp:anchor></w:drawing>`
+    const parsed = await parseDocx(await buildDocx({ bodyXml: body(group) }))
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: editorExtensions,
+      content: blocksToPmDoc(parsed.blocks) as never,
+    })
+    let pos = -1
+    let blockIndex = -1
+    let i = 0
+    editor.state.doc.forEach((node, at) => {
+      if (pos < 0 && node.type.name === 'docProtected' && node.attrs.textboxes) {
+        pos = at
+        blockIndex = i
+      }
+      i++
+    })
+    const boxes = editor.state.doc.nodeAt(pos)!.attrs.textboxes as TextboxDisplay[]
+    expect(boxes.map((b) => b.grouped)).toEqual([true, true])
+    editor.view.dispatch(selectBoxAt(editor.state.tr, pos, 1))
+    expect(selectedShape3d(editor)).toBeNull()
+    const outcome = executeOps(editor, [
+      { op: 'setShape3d', target: { blockIndexes: [blockIndex] }, bevel: 'angle' },
+    ])
+    expect(outcome.ok).toBe(false)
+    expect(outcome.error).toMatch(
+      /takes 3-D \(lines, read-only drawings, legacy VML pictures, groups and their members do not\)/,
+    )
+    editor.destroy()
   })
 
   it('offers no 3-D for a line', async () => {
@@ -162,6 +243,123 @@ describe('the 3-D Options dialog', () => {
     const edit = shape3dEditFromDialog(box!.scene3d, draftOf(box!.scene3d))
     expect(edit).toEqual({ patch: {} })
     expect(sceneOfDraft(draftOf(undefined))).toBeUndefined()
+  })
+
+  it('shows the field of view a perspective preset draws with when the file gives none', () => {
+    const fovBox = (cameraPreset: string, cameraFov?: number) => {
+      const html = renderToStaticMarkup(
+        createElement(Shape3dDialog, {
+          current: { cameraPreset, ...(cameraFov ? { cameraFov } : {}) },
+          title: '3-D',
+          onApply: () => {},
+          onClose: () => {},
+        }),
+      )
+      return /<input[^>]*name="fov"[^>]*>/.exec(html)?.[0] ?? ''
+    }
+    expect(fovBox('perspectiveFront')).toContain('value="45"')
+    // the heroic extremes are 80° cameras
+    expect(fovBox('perspectiveHeroicExtremeLeftFacing')).toContain('value="80"')
+    expect(fovBox('perspectiveHeroicExtremeLeftFacing', 30 * 60000)).toContain('value="30"')
+    // a parallel camera has no Perspective box
+    expect(fovBox('isometricLeftDown')).toBe('')
+  })
+
+  it('lays each section out as one grid of labels and boxes, Height under Width', () => {
+    const host = document.createElement('div')
+    host.innerHTML = renderToStaticMarkup(
+      createElement(Shape3dDialog, {
+        current: {
+          cameraPreset: 'perspectiveLeft',
+          bevelTop: { wEmu: 76200, hEmu: 76200, preset: 'circle' },
+        },
+        title: '3-D',
+        onApply: () => {},
+        onClose: () => {},
+      }),
+    )
+    for (const section of host.querySelectorAll('fieldset')) {
+      const grids = section.querySelectorAll('.shape-3d-grid')
+      expect(grids.length).toBe(1)
+      // every box is a cell of that grid (or of a field in it), so the columns line up
+      for (const box of section.querySelectorAll('select, input:not([type="checkbox"])')) {
+        const cell = box.parentElement!.classList.contains('size-scale-field')
+          ? box.parentElement!
+          : box
+        expect(cell.parentElement).toBe(grids[0])
+      }
+    }
+    const height = [...host.querySelectorAll('.shape-3d-under')].map((e) => e.textContent)
+    expect(height).toHaveLength(2)
+    // the stylesheet places those cells: four columns, Height under Width, each row's label first
+    const css = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../src/renderer/styles.css'),
+      'utf8',
+    )
+    const rule = (sel: string) => {
+      const at = css.indexOf(`${sel} {`)
+      expect(at).toBeGreaterThan(-1)
+      return css.slice(at, css.indexOf('}', at))
+    }
+    expect(rule('.shape-3d-dialog .shape-3d-grid')).toMatch(
+      /grid-template-columns:\s*minmax\([^)]*\) minmax\([^)]*\)\s*minmax\([^)]*\) minmax\([^)]*\);/,
+    )
+    expect(rule('.shape-3d-dialog .shape-3d-grid > .shape-3d-under')).toContain('grid-column: 3;')
+    expect(rule('.shape-3d-dialog .shape-3d-grid > .shape-3d-row')).toContain('grid-column: 1;')
+  })
+
+  it('lets an angle box be cleared and typed into, a minus sign first', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const root = createRoot(host)
+    let applied: Shape3dEdit | null = null
+    act(() =>
+      root.render(
+        createElement(Shape3dDialog, {
+          current: { cameraPreset: 'isometricLeftDown', lightRig: 'threePt', lightDir: 't' },
+          title: '3-D',
+          onApply: (edit: Shape3dEdit) => (applied = edit),
+          onClose: () => {},
+        }),
+      ),
+    )
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    const type = (box: HTMLInputElement, text: string) =>
+      act(() => {
+        setValue.call(box, text)
+        box.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    const leave = (box: HTMLInputElement) =>
+      act(() => box.dispatchEvent(new FocusEvent('focusout', { bubbles: true })))
+    const box = host.querySelector<HTMLInputElement>('input[name="rotZ"]')!
+    // what is typed stays in the box while it is incomplete
+    type(box, '')
+    expect(box.value).toBe('')
+    type(box, '-')
+    expect(box.value).toBe('-')
+    type(box, '-30')
+    expect(box.value).toBe('-30')
+    // leaving the box shows the angle the file takes
+    leave(box)
+    expect(box.value).toBe('330')
+    // a decimal comma reads as the decimal point
+    const lat = host.querySelector<HTMLInputElement>('input[name="rotY"]')!
+    type(lat, '35,5')
+    leave(lat)
+    expect(lat.value).toBe('35.5')
+    act(() =>
+      host
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
+    )
+    expect(applied!.patch.camera).toEqual({
+      prst: 'isometricLeftDown',
+      rot: { lat: 2130000, lon: 2700000, rev: 19800000 },
+    })
+    act(() => root.unmount())
+    host.remove()
+    vi.unstubAllGlobals()
   })
 
   it('writes the angles, depth, contour, material, lighting and Keep text flat it is given', async () => {
@@ -248,15 +446,51 @@ describe('setShape3d for the agent and MCP clients', () => {
     doc.editor.destroy()
   })
 
+  it('sets the light angle about z and keeps the rig’s other angles', () => {
+    const cur = {
+      cameraPreset: 'orthographicFront',
+      lightRig: 'threePt',
+      lightDir: 't',
+      lightRot: { lat: 600000, lon: 300000, rev: 1200000 },
+      bevelTop: { wEmu: 76200, hEmu: 76200, preset: 'circle' },
+    }
+    // an angle of 0 takes only the turn about z off
+    expect(shape3dOpEdit({ op: 'setShape3d', lightAngle: 0 }, cur).patch.lightRig).toEqual({
+      rig: 'threePt',
+      dir: 't',
+      rot: { lat: 600000, lon: 300000, rev: 0 },
+    })
+    // another rig keeps the angles the shape has
+    const tilted = { ...cur, lightRot: { lat: 600000, lon: 0, rev: 0 } }
+    expect(shape3dOpEdit({ op: 'setShape3d', lighting: 'sunrise' }, tilted).patch.lightRig).toEqual(
+      { rig: 'sunrise', dir: 't', rot: { lat: 600000, lon: 0, rev: 0 } },
+    )
+    // and a rig never turned is written without a:rot
+    const plain = { ...cur, lightRot: undefined }
+    expect(shape3dOpEdit({ op: 'setShape3d', lighting: 'soft' }, plain).patch.lightRig).toEqual({
+      rig: 'soft',
+      dir: 't',
+    })
+  })
+
   it('refuses unknown presets with the usage line, and applies nothing', async () => {
     const doc = await open()
     const outcome = executeOps(doc.editor, [
       { op: 'setShape3d', target: { blockIndexes: [doc.blockIndex] }, material: 'gold' },
     ])
     expect(outcome.ok).toBe(false)
-    expect(outcome.error).toMatch(/material must be one of/)
+    // Word's own list, as the signature names it: the legacy names are read and kept, not offered
+    expect(outcome.error).toMatch(
+      /material must be one of matte, warmMatte, plastic, metal, dkEdge, softEdge, flat, legacyWireframe, translucentPowder, clear, softmetal or null/,
+    )
     expect(outcome.error).toMatch(/usage: \{ op: "setShape3d"/)
     expect(doc.box().scene3d).toBeUndefined()
+    // a legacy name the file may hold is still taken
+    const legacy = executeOps(doc.editor, [
+      { op: 'setShape3d', target: { blockIndexes: [doc.blockIndex] }, material: 'legacyMetal' },
+    ])
+    expect(legacy.ok).toBe(true)
+    expect(doc.box().scene3d?.material).toBe('legacyMetal')
     doc.editor.destroy()
   })
 })
@@ -332,5 +566,31 @@ describe('what lies on the tilted face', () => {
     expect(style).toContain('background-image:url("data:image/png;base64,AAAA")')
     expect(style).toMatch(/transform:translate\(-100px,-50px\) matrix3d\(/)
     expect(style).toContain('border-image-source')
+    // a rectangle's outline clips nothing of the picture, but a clip would cut the walls off
+    const rect = textboxBoxStyle({ ...picture, prst: 'rect' })
+    expect(rect).toContain('border-image-source')
+    expect(rect).not.toMatch(/(?:^|;)clip-path:/)
+  })
+
+  it('turns a mirrored picture box over through the face’s map, faces and all', () => {
+    const picture: TextboxDisplay = {
+      ...base,
+      paras: [],
+      fill: undefined,
+      fillImageDataUrl: 'data:image/png;base64,AAAA',
+      scene3d: iso,
+    }
+    const map = (css: string) =>
+      /transform:[^;]*matrix(?:3d)?\(([^)]+)\)/.exec(css)![1]!.split(',').map(Number)
+    const upright = textboxBoxStyle(picture)
+    const mirrored = textboxBoxStyle({ ...picture, flipH: true })
+    // no CSS flip on top of the map: the faces drawn through it would turn over with the picture
+    expect(mirrored).not.toContain('scaleX(-1)')
+    expect(mirrored).toContain('border-image-source')
+    // the map's x axis is turned over, its y axis kept
+    expect(map(mirrored)[0]).toBeCloseTo(-map(upright)[0]!, 6)
+    expect(map(mirrored)[1]).toBeCloseTo(-map(upright)[1]!, 6)
+    expect(map(mirrored)[2]).toBeCloseTo(map(upright)[2]!, 6)
+    expect(map(mirrored)[3]).toBeCloseTo(map(upright)[3]!, 6)
   })
 })

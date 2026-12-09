@@ -1847,7 +1847,6 @@ export const cs = {
   paneEffContourSize: 'Velikost obrysu',
   paneEffAngle: 'Úhel',
   ribbonShape3d: 'Prostorové efekty',
-  ribbonShape3dTip: 'Zkosení, hloubka a prostorové otočení tvaru',
   ribbonS3dDepth: 'Hloubka',
   ribbonS3dDepthSize: 'Velikost hloubky',
   ribbonS3dMaterial: 'Materiál',

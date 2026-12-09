@@ -2773,6 +2773,11 @@ export interface TextboxDisplay {
    * to write a flat scene into the shape, or the style's would show again.
    */
   themeEffect3d?: true
+  /**
+   * A picture box whose drawing has no one picture of its own to write
+   * Format Picture > 3-D into (a group of pictures): its 3-D is not editable.
+   */
+  no3d?: true
   /** border width in CSS px (a:ln w) */
   borderWidthPx?: number
   /** dashed/dotted border (a:prstDash) */

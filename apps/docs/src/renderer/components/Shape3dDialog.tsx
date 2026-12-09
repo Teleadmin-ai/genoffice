@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { shape3dPatchOf, type TextboxScene3D } from '@genoffice/docx-engine'
 import {
   cameraIsPerspective,
+  cameraPresetFov,
   cameraPresetRot,
 } from '../../../../../packages/pptx-render/src/scene3d'
 import {
@@ -21,6 +22,8 @@ const EMU_PER_TWIP = 635
 const MAX_TWIPS = 1584 * 20
 const ANGLE = 60000
 const FLAT = 'orthographicFront'
+/** a box's twips as the whole EMU the file holds, so the model is what a reopen reads */
+const emuOf = (tw: number | null | undefined) => Math.round((tw ?? 0) * EMU_PER_TWIP)
 
 type Bevel = { preset: string; wEmu: number; hEmu: number } | null
 type Rot = { lat: number; lon: number; rev: number }
@@ -134,6 +137,8 @@ export function Shape3dDialog({
 }) {
   const { t } = useI18n()
   const [d, setD] = useState<Draft>(() => draftOf(current))
+  // the angle box being typed into and its text, kept while it is not a number yet ('', '-')
+  const [typing, setTyping] = useState<{ name: string; text: string } | null>(null)
   const set = (patch: Partial<Draft>) => setD((prev) => ({ ...prev, ...patch }))
   const shownRot = d.rot ?? cameraPresetRot(d.camera) ?? { lat: 0, lon: 0, rev: 0 }
   const setRot = (key: keyof Rot, deg: number) =>
@@ -142,11 +147,13 @@ export function Shape3dDialog({
   const known = (list: ReadonlyArray<readonly [string, StringKey, ...unknown[]]>, v: string) =>
     list.some(([k]) => k === v)
 
-  const bevelRow = (which: 'bevelTop' | 'bevelBottom', label: string) => {
+  // Word's Format Shape pane, row by row: a label and its box, the second pair
+  // (Width, Size, Angle) beside the first; Height comes under Width
+  const bevelRows = (which: 'bevelTop' | 'bevelBottom', label: string) => {
     const bevel = d[which]
     return (
-      <div className="tco-grid shape-3d-grid" data-row={which}>
-        <span>{label}</span>
+      <>
+        <span className="shape-3d-row">{label}</span>
         <select
           name={`${which}Preset`}
           aria-label={label}
@@ -183,9 +190,9 @@ export function Shape3dDialog({
           live
           disabled={!bevel}
           ariaLabel={`${label}: ${t('ribbonPicWidth')}`}
-          onCommit={(tw) => bevel && set({ [which]: { ...bevel, wEmu: (tw ?? 0) * EMU_PER_TWIP } })}
+          onCommit={(tw) => bevel && set({ [which]: { ...bevel, wEmu: emuOf(tw) } })}
         />
-        <span>{t('ribbonPicHeight')}</span>
+        <span className="shape-3d-under">{t('ribbonPicHeight')}</span>
         <LengthInput
           value={bevel ? bevel.hEmu / EMU_PER_TWIP : 0}
           min={0}
@@ -193,13 +200,13 @@ export function Shape3dDialog({
           live
           disabled={!bevel}
           ariaLabel={`${label}: ${t('ribbonPicHeight')}`}
-          onCommit={(tw) => bevel && set({ [which]: { ...bevel, hEmu: (tw ?? 0) * EMU_PER_TWIP } })}
+          onCommit={(tw) => bevel && set({ [which]: { ...bevel, hEmu: emuOf(tw) } })}
         />
-      </div>
+      </>
     )
   }
 
-  const colorSize = (
+  const colorSizeRow = (
     row: 'depth' | 'contour',
     label: string,
     sizeLabel: string,
@@ -208,8 +215,8 @@ export function Shape3dDialog({
     onColor: (hex: string) => void,
     onSize: (emu: number) => void,
   ) => (
-    <div className="tco-grid shape-3d-grid" data-row={row}>
-      <span>{label}</span>
+    <>
+      <span className="shape-3d-row">{label}</span>
       <input
         type="color"
         name={`${row}Color`}
@@ -224,30 +231,38 @@ export function Shape3dDialog({
         max={MAX_TWIPS}
         live
         ariaLabel={sizeLabel}
-        onCommit={(tw) => onSize((tw ?? 0) * EMU_PER_TWIP)}
+        onCommit={(tw) => onSize(emuOf(tw))}
       />
-    </div>
+    </>
   )
 
-  const angleInput = (name: string, label: string, deg: number, onDeg: (deg: number) => void) => (
-    <label className="shape-3d-angle">
-      <span>{label}</span>
+  /** a label and its degree box, two cells of the grid; `first`: it starts a row */
+  const angleCells = (
+    name: string,
+    label: string,
+    deg: number,
+    onDeg: (deg: number) => void,
+    first = false,
+  ) => (
+    <>
+      <span className={first ? 'shape-3d-row' : undefined}>{label}</span>
       <span className="size-scale-field">
         <input
           name={name}
-          type="number"
           inputMode="decimal"
-          step="0.1"
           aria-label={label}
-          value={Math.round(deg * 10) / 10}
+          value={typing?.name === name ? typing.text : String(Math.round(deg * 10) / 10)}
           onChange={(e) => {
-            const v = parseFloat(e.target.value)
-            if (Number.isFinite(v)) onDeg(v)
+            const text = e.target.value
+            setTyping({ name, text })
+            const v = Number(text.replace(',', '.'))
+            if (text.trim() !== '' && Number.isFinite(v)) onDeg(v)
           }}
+          onBlur={() => setTyping(null)}
         />
         °
       </span>
-    </label>
+    </>
   )
 
   return (
@@ -262,28 +277,28 @@ export function Shape3dDialog({
     >
       <fieldset data-section="format">
         <legend>{t('paneEff3dFormat')}</legend>
-        {bevelRow('bevelTop', t('paneEffTopBevel'))}
-        {bevelRow('bevelBottom', t('paneEffBottomBevel'))}
-        {colorSize(
-          'depth',
-          t('ribbonS3dDepth'),
-          t('ribbonS3dDepthSize'),
-          d.depthColor,
-          d.depthEmu,
-          (hex) => set({ depthColor: hex }),
-          (emu) => set({ depthEmu: emu }),
-        )}
-        {colorSize(
-          'contour',
-          t('paneEffContour'),
-          t('paneEffContourSize'),
-          d.contourColor,
-          d.contourEmu,
-          (hex) => set({ contourColor: hex }),
-          (emu) => set({ contourEmu: emu }),
-        )}
-        <div className="tco-grid shape-3d-grid" data-row="surface">
-          <span>{t('ribbonS3dMaterial')}</span>
+        <div className="tco-grid shape-3d-grid">
+          {bevelRows('bevelTop', t('paneEffTopBevel'))}
+          {bevelRows('bevelBottom', t('paneEffBottomBevel'))}
+          {colorSizeRow(
+            'depth',
+            t('ribbonS3dDepth'),
+            t('ribbonS3dDepthSize'),
+            d.depthColor,
+            d.depthEmu,
+            (hex) => set({ depthColor: hex }),
+            (emu) => set({ depthEmu: emu }),
+          )}
+          {colorSizeRow(
+            'contour',
+            t('paneEffContour'),
+            t('paneEffContourSize'),
+            d.contourColor,
+            d.contourEmu,
+            (hex) => set({ contourColor: hex }),
+            (emu) => set({ contourEmu: emu }),
+          )}
+          <span className="shape-3d-row">{t('ribbonS3dMaterial')}</span>
           <select
             name="material"
             aria-label={t('ribbonS3dMaterial')}
@@ -299,7 +314,7 @@ export function Shape3dDialog({
               </option>
             ))}
           </select>
-          <span>{t('ribbonS3dLighting')}</span>
+          <span className="shape-3d-row">{t('ribbonS3dLighting')}</span>
           <select
             name="lighting"
             aria-label={t('ribbonS3dLighting')}
@@ -315,17 +330,18 @@ export function Shape3dDialog({
               </option>
             ))}
           </select>
-          {angleInput('lightAngle', t('paneEffAngle'), (d.lightRot?.rev ?? 0) / ANGLE, (deg) =>
+          {angleCells('lightAngle', t('paneEffAngle'), (d.lightRot?.rev ?? 0) / ANGLE, (deg) =>
             set({ lightRot: { lat: 0, lon: 0, ...d.lightRot, rev: normAngle(deg) } }),
           )}
         </div>
       </fieldset>
       <fieldset data-section="rotation">
         <legend>{t('ribbonFx3dRotation')}</legend>
-        <div className="tco-grid shape-3d-grid" data-row="preset">
-          <span>{t('ribbonFx3dRotation')}</span>
+        <div className="tco-grid shape-3d-grid">
+          <span className="shape-3d-row">{t('ribbonFx3dRotation')}</span>
           <select
             name="camera"
+            className="shape-3d-wide"
             aria-label={t('ribbonFx3dRotation')}
             value={d.camera}
             // a preset brings its own angles, as Word's gallery does
@@ -346,35 +362,43 @@ export function Shape3dDialog({
               </optgroup>
             ))}
           </select>
-        </div>
-        <div className="shape-3d-angles">
-          {angleInput('rotX', t('ribbonS3dXRotation'), shownRot.lon / ANGLE, (deg) =>
-            setRot('lon', deg),
+          {angleCells(
+            'rotX',
+            t('ribbonS3dXRotation'),
+            shownRot.lon / ANGLE,
+            (deg) => setRot('lon', deg),
+            true,
           )}
-          {angleInput('rotY', t('ribbonS3dYRotation'), shownRot.lat / ANGLE, (deg) =>
+          {angleCells('rotY', t('ribbonS3dYRotation'), shownRot.lat / ANGLE, (deg) =>
             setRot('lat', deg),
           )}
-          {angleInput('rotZ', t('ribbonS3dZRotation'), shownRot.rev / ANGLE, (deg) =>
-            setRot('rev', deg),
+          {angleCells(
+            'rotZ',
+            t('ribbonS3dZRotation'),
+            shownRot.rev / ANGLE,
+            (deg) => setRot('rev', deg),
+            true,
           )}
           {perspective &&
-            angleInput('fov', t('paneEffPerspective'), d.fov ?? 45, (deg) =>
-              set({ fov: Math.max(0, Math.min(180, deg)) }),
+            // a preset with no fov of its own shows the one it draws with
+            angleCells(
+              'fov',
+              t('paneEffPerspective'),
+              d.fov ?? cameraPresetFov(d.camera) ?? 45,
+              (deg) => set({ fov: Math.max(0, Math.min(180, deg)) }),
             )}
-        </div>
-        <div className="tco-grid shape-3d-grid" data-row="distance">
-          <span>{t('ribbonS3dDistance')}</span>
+          <span className="shape-3d-row">{t('ribbonS3dDistance')}</span>
           <LengthInput
             value={d.zEmu / EMU_PER_TWIP}
             min={-MAX_TWIPS}
             max={MAX_TWIPS}
             live
             ariaLabel={t('ribbonS3dDistance')}
-            onCommit={(tw) => set({ zEmu: Math.round((tw ?? 0) * EMU_PER_TWIP) })}
+            onCommit={(tw) => set({ zEmu: emuOf(tw) })}
           />
         </div>
         {!picture && (
-          <label className="tco-check">
+          <label className="tco-check shape-3d-flat">
             <input
               type="checkbox"
               name="flatText"
@@ -385,7 +409,7 @@ export function Shape3dDialog({
           </label>
         )}
       </fieldset>
-      <div className="shape-3d-reset">
+      <div className="modal-actions shape-3d-reset">
         <button
           type="button"
           name="reset"

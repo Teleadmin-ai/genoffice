@@ -1864,7 +1864,6 @@ export const hu = {
   paneEffContourSize: 'Kontúr mérete',
   paneEffAngle: 'Szög',
   ribbonShape3d: '3-D effektusok',
-  ribbonShape3dTip: 'Az alakzat fazettája, mélysége és 3-D forgatása',
   ribbonS3dDepth: 'Mélység',
   ribbonS3dDepthSize: 'Mélység mérete',
   ribbonS3dMaterial: 'Anyag',

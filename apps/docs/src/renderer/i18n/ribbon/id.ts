@@ -1856,7 +1856,6 @@ export const id = {
   paneEffContourSize: 'Ukuran kontur',
   paneEffAngle: 'Sudut',
   ribbonShape3d: 'Efek 3-D',
-  ribbonShape3dTip: 'Bevel, kedalaman, dan rotasi 3-D bentuk',
   ribbonS3dDepth: 'Kedalaman',
   ribbonS3dDepthSize: 'Ukuran kedalaman',
   ribbonS3dMaterial: 'Bahan',

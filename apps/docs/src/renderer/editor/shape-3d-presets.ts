@@ -1,8 +1,9 @@
 /**
  * What Shape Format > 3-D Effects offers: Word's bevel and 3-D rotation
  * galleries and the 3-D Format lists (material, lighting), with what each pick
- * writes. Document data, so the values stay literal and never follow the UI
- * theme; the galleries are Office's own, the same as Slides' (effect-presets).
+ * writes, and the schema's own lists, which say what a file may hold. Document
+ * data, so the values stay literal and never follow the UI theme; the
+ * galleries are Office's own, the same as Slides' (effect-presets).
  */
 import type { Shape3dPatch, TextboxScene3D } from '@genoffice/docx-engine'
 import type { StringKey } from '../i18n/locale'
@@ -106,6 +107,48 @@ export const SHAPE_LIGHT_RIGS: ReadonlyArray<readonly [rig: string, label: Strin
   ['brightRoom', 'ribbonS3dLightBrightRoom'],
 ]
 
+/** every ST_PresetMaterialType: Word's list, and the legacy names it reads but no longer offers */
+export const ST_MATERIALS: readonly string[] = [
+  'legacyMatte',
+  'legacyPlastic',
+  'legacyMetal',
+  'legacyWireframe',
+  'matte',
+  'plastic',
+  'metal',
+  'warmMatte',
+  'translucentPowder',
+  'powder',
+  'dkEdge',
+  'softEdge',
+  'clear',
+  'flat',
+  'softmetal',
+]
+
+/** every ST_LightRigType: Word's list, and the legacy names it reads but no longer offers */
+export const ST_LIGHT_RIGS: readonly string[] = [
+  ...[1, 2, 3, 4].flatMap((n) => [`legacyFlat${n}`, `legacyNormal${n}`, `legacyHarsh${n}`]),
+  'threePt',
+  'balanced',
+  'soft',
+  'harsh',
+  'flood',
+  'contrasting',
+  'morning',
+  'sunrise',
+  'sunset',
+  'chilly',
+  'freezing',
+  'flat',
+  'twoPt',
+  'glow',
+  'brightRoom',
+]
+
+/** ST_LightRigDirection */
+export const ST_LIGHT_DIRS: readonly string[] = ['tl', 't', 'tr', 'l', 'r', 'bl', 'b', 'br']
+
 /** the bevel gallery's pick: the preset at the gallery's size */
 export function bevelPick(prst: string | null): Shape3dPatch {
   if (!prst) return { bevel: null }
@@ -128,6 +171,7 @@ export const NO_3D: Shape3dPatch = {
   extrusion: null,
   extrusionColor: null,
   contour: null,
+  z: null,
 }
 
 /** the gallery entry a box's 3-D stands on, for the menus' current mark */

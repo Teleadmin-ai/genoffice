@@ -77,8 +77,12 @@ const THEME_PART = {
   contentType: 'application/vnd.openxmlformats-officedocument.theme+xml',
 }
 
-async function boxesOf(bodyXml: string, theme = false): Promise<TextboxDisplay[]> {
-  const docx = await buildDocx({ bodyXml, ...(theme ? { extraParts: [THEME_PART] } : {}) })
+async function boxesOf(
+  bodyXml: string,
+  theme: boolean | string = false,
+): Promise<TextboxDisplay[]> {
+  const part = typeof theme === 'string' ? { ...THEME_PART, xml: theme } : THEME_PART
+  const docx = await buildDocx({ bodyXml, ...(theme ? { extraParts: [part] } : {}) })
   return (await parseDocx(docx)).blocks.flatMap((b) => b.textboxes ?? [])
 }
 
@@ -117,6 +121,27 @@ describe('the 3-D of a theme effect style', () => {
     const [box] = await boxesOf(body(shapeXml('', { effectIdx: 1 })), true)
     expect(box?.scene3d).toBeUndefined()
     expect(box?.themeEffect3d).toBeUndefined()
+  })
+
+  it('marks a style with a 3-D format but no scene, so a bevel taken off stays off', async () => {
+    // the style's bevel shows under the shape's own scene
+    const bevelOnly = THEME_3D.replace(/<a:scene3d>[\s\S]*?<\/a:scene3d>/, '').replace(
+      /<a:extrusionClr>[\s\S]*?<\/a:extrusionClr>/,
+      '',
+    )
+    const own =
+      '<a:scene3d><a:camera prst="isometricLeftDown"/><a:lightRig rig="threePt" dir="t"/></a:scene3d>'
+    const [box] = await boxesOf(body(shapeXml(own, { effectIdx: 3 })), bevelOnly)
+    expect(box?.scene3d?.bevelTop?.wEmu).toBe(63500)
+    expect(box?.themeEffect3d).toBe(true)
+    // turned still, its bevel taken off: the shape states an empty 3-D format over the style's
+    const now = applyShape3dPatch(box!.scene3d, { bevel: null })
+    const spPr = patchSpPr3d(
+      SP_PR.replace('</wps:spPr>', `${own}</wps:spPr>`),
+      shape3dPatchOf(box!.scene3d, now),
+      !!box!.themeEffect3d,
+    )
+    expect(spPr).toContain(`${own}<a:sp3d/></wps:spPr>`)
   })
 })
 
@@ -218,6 +243,15 @@ describe('what an edit writes into wps:spPr', () => {
     expect(turned).toContain(
       '<a:scene3d><a:camera prst="isometricLeftDown"/><a:lightRig rig="threePt" dir="t"/></a:scene3d><a:sp3d/>',
     )
+  })
+
+  it('writes into a wps:spPr that carries attributes (bwMode)', () => {
+    const para = body(shapeXml('')).replace('<wps:spPr>', '<wps:spPr bwMode="auto">')
+    const patched = patchShapeStyles(para, [
+      { shape3d: { bevel: { prst: 'circle', w: 76200, h: 76200 } }, drawingIndex: 0 },
+    ])
+    expect(patched).toContain('<a:sp3d><a:bevelT/></a:sp3d></wps:spPr>')
+    expect(patched).toContain('<wps:spPr bwMode="auto">')
   })
 
   it('patches the drawing of a paragraph and reads back as the model it came from', async () => {

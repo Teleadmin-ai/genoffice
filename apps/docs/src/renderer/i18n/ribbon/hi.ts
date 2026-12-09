@@ -1856,7 +1856,6 @@ export const hi = {
   paneEffContourSize: 'समोच्च आकार',
   paneEffAngle: 'कोण',
   ribbonShape3d: '3-D प्रभाव',
-  ribbonShape3dTip: 'आकृति का बेवल, गहराई और 3-D घुमाव',
   ribbonS3dDepth: 'गहराई',
   ribbonS3dDepthSize: 'गहराई आकार',
   ribbonS3dMaterial: 'सामग्री',

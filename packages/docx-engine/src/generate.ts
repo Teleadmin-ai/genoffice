@@ -1689,7 +1689,8 @@ export function patchShapeStyles(
     const style = targets[index]
     if (!style || isNoStylePatch(style)) continue
     const flips = !!style.toggleFlipH || !!style.toggleFlipV
-    const spPrMatch = /<wps:spPr>[\s\S]*?<\/wps:spPr>/.exec(drawingXml)
+    // the shape's own wps:spPr, attributes (bwMode) and all
+    const spPrMatch = /<wps:spPr(?:\s[^>]*)?>[\s\S]*?<\/wps:spPr>/.exec(drawingXml)
     if (spPrMatch) {
       let spPr = spPrMatch[0]
       const lnStart = spPr.search(/<a:ln[\s>]/)
@@ -1716,7 +1717,7 @@ export function patchShapeStyles(
       if (style.shape3d) spPr = patchSpPr3d(spPr, style.shape3d, !!style.shape3dOverTheme)
       drawingXml = drawingXml.replace(spPrMatch[0], spPr)
     }
-    // a picture drawn as a box of its paragraph turns on its own pic:spPr
+    // a picture drawn as a box of its paragraph turns, and takes its 3-D, on its own pic:spPr
     const picSpPr = spPrMatch ? null : /<pic:spPr\b[^>]*>[\s\S]*?<\/pic:spPr>/.exec(drawingXml)
     if (picSpPr && (style.rotDeg !== undefined || flips)) {
       let spPr = picSpPr[0]
@@ -1724,6 +1725,7 @@ export function patchShapeStyles(
       if (flips) spPr = toggleShapeFlips(spPr, !!style.toggleFlipH, !!style.toggleFlipV)
       drawingXml = drawingXml.replace(picSpPr[0], spPr)
     }
+    if (!spPrMatch && style.shape3d) drawingXml = patchPicture3d(drawingXml, style.shape3d)
     if (style.vert !== undefined) drawingXml = patchBodyVert(drawingXml, style.vert)
     if (style.flatText !== undefined && spPrMatch)
       drawingXml = patchBodyPrFlatText(drawingXml, style.flatText)

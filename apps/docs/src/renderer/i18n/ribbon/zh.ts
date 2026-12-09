@@ -1829,7 +1829,6 @@ export const zh = {
   paneEffContourSize: '轮廓线大小',
   paneEffAngle: '角度',
   ribbonShape3d: '三维效果',
-  ribbonShape3dTip: '形状的棱台、深度和三维旋转',
   ribbonS3dDepth: '深度',
   ribbonS3dDepthSize: '深度大小',
   ribbonS3dMaterial: '材料',

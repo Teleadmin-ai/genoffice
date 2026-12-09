@@ -1823,7 +1823,6 @@ export const he = {
   paneEffContourSize: 'גודל המיתאר',
   paneEffAngle: 'זווית',
   ribbonShape3d: 'אפקטי תלת-ממד',
-  ribbonShape3dTip: 'שיפוע, עומק וסיבוב תלת-ממדי של הצורה',
   ribbonS3dDepth: 'עומק',
   ribbonS3dDepthSize: 'גודל עומק',
   ribbonS3dMaterial: 'חומר',

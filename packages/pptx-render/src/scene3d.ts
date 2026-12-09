@@ -985,6 +985,17 @@ export function cameraIsPerspective(prst: string): boolean {
 }
 
 /**
+ * A perspective preset's own field of view in degrees, to a tenth: what Format
+ * Shape's Perspective box shows when the file sets no fov (45° for most, 80°
+ * for the heroic extremes). Null for a parallel or unknown preset.
+ */
+export function cameraPresetFov(prst: string): number | null {
+  const preset = CAMERA_PRESETS[prst]
+  if (!preset || preset.parallel || !(preset.vz > 0)) return null
+  return Math.round(((2 * Math.atan(EYE_AT_UNIT_TAN / preset.vz) * 180) / Math.PI) * 10) / 10
+}
+
+/**
  * Where the camera puts a flat plane, as a 2x2 map about its centre: a point (x, y)
  * lands on (a·x + c·y, b·x + d·y). Exact for parallel cameras; a perspective camera's
  * foreshortening is left out. Null when the plane stays as it is.

@@ -1847,7 +1847,6 @@ export const vi = {
   paneEffContourSize: 'Kích cỡ đường viền',
   paneEffAngle: 'Góc',
   ribbonShape3d: 'Hiệu ứng 3D',
-  ribbonShape3dTip: 'Góc xiên, độ sâu và xoay 3D của hình',
   ribbonS3dDepth: 'Độ sâu',
   ribbonS3dDepthSize: 'Kích cỡ độ sâu',
   ribbonS3dMaterial: 'Vật liệu',

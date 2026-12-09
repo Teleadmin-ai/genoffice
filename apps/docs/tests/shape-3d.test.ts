@@ -173,6 +173,10 @@ describe('drawing a Word shape in 3-D', () => {
     const turned = { cameraPreset: 'isometricLeftDown', extrusionEmu: 190500 }
     expect(shape3dRender({ ...picture, scene3d: turned }, 200, 100)).not.toBeNull()
     expect(shape3dRender({ ...picture, prst: 'ellipse', scene3d: turned }, 200, 100)).toBeNull()
+    // a Process box is a rectangle: nothing of it to cut
+    expect(
+      shape3dRender({ ...picture, prst: 'flowChartProcess', scene3d: turned }, 200, 100),
+    ).not.toBeNull()
     expect(textboxBoxStyle({ ...base, scene3d: undefined })).not.toContain('border-image')
   })
 
