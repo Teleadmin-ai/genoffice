@@ -1874,6 +1874,7 @@ export const hu = {
   ribbonS3dZRotation: 'Z-forgatás',
   ribbonS3dKeepTextFlat: 'Szöveg síkban tartása',
   ribbonS3dReset: 'Alaphelyzet',
+  ribbonS3dDistance: 'Távolság a talajtól',
   ribbonS3dMatMatte: 'Matt',
   ribbonS3dMatWarmMatte: 'Meleg matt',
   ribbonS3dMatPlastic: 'Műanyag',

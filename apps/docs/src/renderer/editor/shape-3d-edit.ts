@@ -1,10 +1,13 @@
 /**
- * Format Shape > 3-D Format and 3-D Rotation on the selected shape: the
- * command payload that carries an edit, and the edit itself. The model change
- * is Slides' (applyShape3dPatch over pptx-engine's patchScene3dModel); the
- * save writes only the parts that changed (convert.ts textboxStylesPatch).
+ * Format Shape > 3-D Format and 3-D Rotation on the selected shape, and
+ * Format Picture's on the selected picture: the command payload that carries
+ * an edit, and the edit itself. The model change is Slides'
+ * (applyShape3dPatch over pptx-engine's patchScene3dModel); the save writes
+ * only the parts that changed (convert.ts textboxStylesPatch, imagePatchOf,
+ * and the picture-in-a-line path).
  */
 import type { Editor } from '@tiptap/core'
+import { NodeSelection } from '@tiptap/pm/state'
 import {
   applyShape3dPatch,
   has3dPatch,
@@ -137,6 +140,13 @@ export function shape3dEditOf(payload: string | undefined): Shape3dEdit | null {
         patch.contour = { w, color: c }
         break
       }
+      case 'z': {
+        // Distance from ground: either side of the ground, as far as a depth may reach
+        if (v !== null && (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > MAX_EMU))
+          return null
+        patch.z = v === null ? null : Math.round(v)
+        break
+      }
       case 'flatText':
         if (typeof v !== 'boolean') return null
         break
@@ -165,8 +175,43 @@ export function selected3dBox(
   return box && takes3d(box) ? { boxes, index, box } : null
 }
 
-/** the selected shape's 3-D; null when no shape that takes 3-D is selected */
-export function selectedShape3d(editor: Editor): { scene3d: TextboxScene3D | undefined } | null {
+/** a picture of the text Format Picture's 3-D applies to: one picture, not a rule nor a group's */
+interface Picture3dTarget {
+  pos: number
+  /** the 3-D attribute of its node: a picture in a line of text, or an image block */
+  key: 'scene3d' | 'imageScene3d'
+  attrs: Record<string, unknown>
+}
+
+export function selected3dPicture(editor: Editor): Picture3dTarget | null {
+  const sel = editor.state.selection
+  if (!(sel instanceof NodeSelection)) return null
+  const { node } = sel
+  if (node.type.name === 'docInlineImage') {
+    // a rule has no picture; a picture group's members are drawn flat as its layers
+    if (node.attrs.rule || node.attrs.layers || !node.attrs.dataUrl) return null
+    return { pos: sel.from, key: 'scene3d', attrs: node.attrs }
+  }
+  if (node.type.name === 'docProtected' && node.attrs.blockType === 'image') {
+    if (!node.attrs.imageDataUrl) return null
+    return { pos: sel.from, key: 'imageScene3d', attrs: node.attrs }
+  }
+  return null
+}
+
+/**
+ * The selected shape's or picture's 3-D; null when nothing that takes 3-D is
+ * selected. `picture`: there is no text to keep flat.
+ */
+export function selectedShape3d(
+  editor: Editor,
+): { scene3d: TextboxScene3D | undefined; picture?: true } | null {
+  const picture = selected3dPicture(editor)
+  if (picture)
+    return {
+      scene3d: (picture.attrs[picture.key] as TextboxScene3D | null) ?? undefined,
+      picture: true,
+    }
   const sel = selected3dBox(editor)
   return sel ? { scene3d: sel.box.scene3d } : null
 }
@@ -182,8 +227,21 @@ export function boxWith3d(box: TextboxDisplay, edit: Shape3dEdit): TextboxDispla
   return next ? { ...rest, scene3d: next } : rest
 }
 
-/** Format Shape's 3-D on the selected shape; false when there is none to take it */
+/** Format Shape's 3-D on the selected shape, Format Picture's on the selected picture; false when there is none to take it */
 export function setSelectedShape3d(editor: Editor, edit: Shape3dEdit): boolean {
+  const picture = selected3dPicture(editor)
+  if (picture) {
+    if (!editor.isEditable || !has3dPatch(edit.patch)) return false
+    const cur = (picture.attrs[picture.key] as TextboxScene3D | null) ?? undefined
+    const next = applyShape3dPatch(cur, edit.patch) ?? null
+    const { state, view } = editor
+    const tr = state.tr.setNodeMarkup(picture.pos, undefined, {
+      ...picture.attrs,
+      [picture.key]: next,
+    })
+    view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, picture.pos)))
+    return true
+  }
   // what is being typed into the box goes into its model first, or the new model would overwrite it
   window.dispatchEvent(new Event('ai-docs-commit-tables'))
   const sel = selected3dBox(editor)

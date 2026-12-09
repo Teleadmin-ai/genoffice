@@ -1879,6 +1879,7 @@ export const nl = {
   ribbonS3dZRotation: 'Z-draaiing',
   ribbonS3dKeepTextFlat: 'Tekst plat houden',
   ribbonS3dReset: 'Opnieuw instellen',
+  ribbonS3dDistance: 'Afstand tot de grond',
   ribbonS3dMatMatte: 'Mat',
   ribbonS3dMatWarmMatte: 'Warm mat',
   ribbonS3dMatPlastic: 'Plastic',

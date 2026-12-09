@@ -1866,6 +1866,7 @@ export const ko = {
   ribbonS3dZRotation: 'Z 회전',
   ribbonS3dKeepTextFlat: '텍스트 평면 유지',
   ribbonS3dReset: '다시 설정',
+  ribbonS3dDistance: '지면으로부터의 거리',
   ribbonS3dMatMatte: '무광택',
   ribbonS3dMatWarmMatte: '따뜻한 무광택',
   ribbonS3dMatPlastic: '플라스틱',

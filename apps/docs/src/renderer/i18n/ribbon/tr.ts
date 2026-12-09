@@ -1868,6 +1868,7 @@ export const tr = {
   ribbonS3dZRotation: 'Z Döndürme',
   ribbonS3dKeepTextFlat: 'Metni düz tut',
   ribbonS3dReset: 'Sıfırla',
+  ribbonS3dDistance: 'Zeminden uzaklık',
   ribbonS3dMatMatte: 'Mat',
   ribbonS3dMatWarmMatte: 'Sıcak Mat',
   ribbonS3dMatPlastic: 'Plastik',

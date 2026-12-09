@@ -1880,6 +1880,7 @@ export const de = {
   ribbonS3dZRotation: 'Z-Drehung',
   ribbonS3dKeepTextFlat: 'Text flach halten',
   ribbonS3dReset: 'Zurücksetzen',
+  ribbonS3dDistance: 'Abstand vom Boden',
   ribbonS3dMatMatte: 'Matt',
   ribbonS3dMatWarmMatte: 'Warm matt',
   ribbonS3dMatPlastic: 'Kunststoff',

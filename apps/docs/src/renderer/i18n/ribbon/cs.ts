@@ -1857,6 +1857,7 @@ export const cs = {
   ribbonS3dZRotation: 'Otočení Z',
   ribbonS3dKeepTextFlat: 'Zachovat plochý text',
   ribbonS3dReset: 'Obnovit',
+  ribbonS3dDistance: 'Vzdálenost od země',
   ribbonS3dMatMatte: 'Matný',
   ribbonS3dMatWarmMatte: 'Teplý matný',
   ribbonS3dMatPlastic: 'Plast',

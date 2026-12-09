@@ -1818,6 +1818,7 @@ export const zhTW = {
   ribbonS3dZRotation: 'Z 旋轉',
   ribbonS3dKeepTextFlat: '保持文字平面',
   ribbonS3dReset: '重設',
+  ribbonS3dDistance: '與地面的距離',
   ribbonS3dMatMatte: '霧面',
   ribbonS3dMatWarmMatte: '暖色霧面',
   ribbonS3dMatPlastic: '塑膠',

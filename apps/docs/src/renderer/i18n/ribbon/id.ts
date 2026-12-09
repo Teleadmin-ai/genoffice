@@ -1866,6 +1866,7 @@ export const id = {
   ribbonS3dZRotation: 'Rotasi Z',
   ribbonS3dKeepTextFlat: 'Biarkan teks datar',
   ribbonS3dReset: 'Atur Ulang',
+  ribbonS3dDistance: 'Jarak dari dasar',
   ribbonS3dMatMatte: 'Doff',
   ribbonS3dMatWarmMatte: 'Doff Hangat',
   ribbonS3dMatPlastic: 'Plastik',

@@ -1,6 +1,6 @@
 // DrawingML geometry and color helpers: line presets, scheme/preset colors,
 // anchor metadata and page-position resolution, group transforms.
-import { attrsOf, childrenOf, findChild, nameOf, type XNode } from './xml-utils'
+import { attrsOf, childrenOf, findChild, nameOf, xmlParser, type XNode } from './xml-utils'
 import { EMU_PER_PX } from './parse-xml-text'
 import { placedOutsideGroup, type GroupXfrm } from './group-drawings'
 import { DEFAULT_THEME_COLORS } from './theme'
@@ -327,6 +327,29 @@ export function shapeScene3d(
   if ((!ownScene && scene) || (!ownSp3d && sp3d)) out.themed = true
   if (bodyPr && findChild(bodyPr, 'a:flatTx')) out.flatText = true
   return out
+}
+
+/**
+ * The pic:spPr of a drawing's one picture; undefined when the drawing holds
+ * none or several (a picture group: each member has its own).
+ */
+export function singlePictureSpPr(drawingXml: string): string | undefined {
+  const all = drawingXml.match(/<pic:spPr\b[^>]*?(?:\/>|>[\s\S]*?<\/pic:spPr>)/g)
+  return all?.length === 1 ? all[0] : undefined
+}
+
+/**
+ * Format Picture > 3-D Format / 3-D Rotation of a drawing's one picture (its
+ * pic:spPr a:scene3d / a:sp3d), as shapeScene3d reads a shape's.
+ */
+export function pictureScene3d(
+  drawingXml: string,
+  theme?: ThemeColors | null,
+): TextboxScene3D | undefined {
+  const spPr = singlePictureSpPr(drawingXml)
+  if (!spPr || !/<a:scene3d\b/.test(spPr)) return undefined
+  const node = (xmlParser.parse(spPr) as XNode[]).find((n) => nameOf(n) === 'pic:spPr')
+  return shapeScene3d(node, theme)
 }
 
 /** a:alpha of a solid fill's color as 0..1; undefined when opaque or absent */

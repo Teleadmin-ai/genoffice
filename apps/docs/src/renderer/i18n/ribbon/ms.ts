@@ -1868,6 +1868,7 @@ export const ms = {
   ribbonS3dZRotation: 'Putaran Z',
   ribbonS3dKeepTextFlat: 'Kekalkan teks rata',
   ribbonS3dReset: 'Set Semula',
+  ribbonS3dDistance: 'Jarak dari tanah',
   ribbonS3dMatMatte: 'Kusam',
   ribbonS3dMatWarmMatte: 'Kusam Hangat',
   ribbonS3dMatPlastic: 'Plastik',

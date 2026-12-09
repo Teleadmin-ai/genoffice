@@ -1857,6 +1857,7 @@ export const vi = {
   ribbonS3dZRotation: 'Xoay Z',
   ribbonS3dKeepTextFlat: 'Giữ văn bản phẳng',
   ribbonS3dReset: 'Đặt lại',
+  ribbonS3dDistance: 'Khoảng cách từ mặt đất',
   ribbonS3dMatMatte: 'Mờ',
   ribbonS3dMatWarmMatte: 'Mờ ấm',
   ribbonS3dMatPlastic: 'Nhựa',

@@ -1882,6 +1882,7 @@ export const fr = {
   ribbonS3dZRotation: 'Rotation Z',
   ribbonS3dKeepTextFlat: 'Conserver le texte à plat',
   ribbonS3dReset: 'Réinitialiser',
+  ribbonS3dDistance: 'Distance du sol',
   ribbonS3dMatMatte: 'Mat',
   ribbonS3dMatWarmMatte: 'Mat chaud',
   ribbonS3dMatPlastic: 'Plastique',

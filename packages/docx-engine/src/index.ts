@@ -538,10 +538,12 @@ export {
   applyShape3dPatch,
   has3dPatch,
   patchBodyPrFlatText,
+  patchPicture3d,
   patchSpPr3d,
   shape3dPatchOf,
   type Shape3dPatch,
 } from './shape-3d'
+export { pictureScene3d } from './parse-drawing-geometry'
 export {
   docxAsTemplate,
   templateAsDocx,

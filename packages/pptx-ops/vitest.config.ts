@@ -21,6 +21,7 @@ export default defineConfig({
         '../pptx-engine/src/chart-workbook.ts',
       ),
       '@genoffice/pptx-engine/chartex-build': resolve(here, '../pptx-engine/src/chartex-build.ts'),
+      '@genoffice/pptx-engine/effects-xml': resolve(here, '../pptx-engine/src/effects-xml.ts'),
       '@genoffice/pptx-engine': resolve(here, '../pptx-engine/src/index.ts'),
       '@genoffice/pptx-render': resolve(here, '../pptx-render/src/index.ts'),
       '@genoffice/docx-engine/math': resolve(here, '../docx-engine/src/math.ts'),

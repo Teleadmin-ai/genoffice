@@ -1839,6 +1839,7 @@ export const zh = {
   ribbonS3dZRotation: 'Z 旋转',
   ribbonS3dKeepTextFlat: '保持文本平面状态',
   ribbonS3dReset: '重置',
+  ribbonS3dDistance: '距地面高度',
   ribbonS3dMatMatte: '亚光效果',
   ribbonS3dMatWarmMatte: '暖色粗糙',
   ribbonS3dMatPlastic: '塑料效果',

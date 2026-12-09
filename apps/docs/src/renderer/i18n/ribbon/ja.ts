@@ -1873,6 +1873,7 @@ export const ja = {
   ribbonS3dZRotation: 'Z 方向に回転',
   ribbonS3dKeepTextFlat: 'テキストを立体表示しない',
   ribbonS3dReset: 'リセット',
+  ribbonS3dDistance: '底面からの距離',
   ribbonS3dMatMatte: 'つや消し',
   ribbonS3dMatWarmMatte: 'つや消し (暖色)',
   ribbonS3dMatPlastic: 'プラスチック',

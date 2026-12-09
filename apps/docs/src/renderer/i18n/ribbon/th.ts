@@ -1842,6 +1842,7 @@ export const th = {
   ribbonS3dZRotation: 'การหมุน Z',
   ribbonS3dKeepTextFlat: 'คงข้อความให้แบน',
   ribbonS3dReset: 'รีเซ็ต',
+  ribbonS3dDistance: 'ระยะห่างจากพื้น',
   ribbonS3dMatMatte: 'ด้าน',
   ribbonS3dMatWarmMatte: 'ด้านอบอุ่น',
   ribbonS3dMatPlastic: 'พลาสติก',

@@ -2319,6 +2319,13 @@ function RibbonInner({
           </div>
         ) : tab === 'pictureFormat' && inImage && fs.pictureBox ? (
           <div className="table-ribbon-body">
+            <Shape3dGroup
+              editor={editor}
+              hasDoc={canEdit}
+              dropdown={dropdown}
+              setDropdown={setDropdown}
+            />
+            <div className="ribbon-sep" />
             <ArrangeGroup
               editor={editor}
               hasDoc={canEdit}
@@ -2445,6 +2452,14 @@ function RibbonInner({
                 <div className="ribbon-sep" />
               </>
             )}
+            {/* ---- Picture Effects: Word's Bevel and 3-D Rotation galleries ---- */}
+            <Shape3dGroup
+              editor={editor}
+              hasDoc={canEdit}
+              dropdown={dropdown}
+              setDropdown={setDropdown}
+            />
+            <div className="ribbon-sep" />
             <ArrangeGroup
               editor={editor}
               hasDoc={canEdit}

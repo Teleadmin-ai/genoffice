@@ -1845,6 +1845,7 @@ export const ar = {
   ribbonS3dZRotation: 'استدارة Z',
   ribbonS3dKeepTextFlat: 'إبقاء النص مسطحاً',
   ribbonS3dReset: 'إعادة تعيين',
+  ribbonS3dDistance: 'المسافة من الأرض',
   ribbonS3dMatMatte: 'غير لامع',
   ribbonS3dMatWarmMatte: 'غير لامع دافئ',
   ribbonS3dMatPlastic: 'بلاستيك',

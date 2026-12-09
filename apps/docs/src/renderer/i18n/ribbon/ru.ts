@@ -1865,6 +1865,7 @@ export const ru = {
   ribbonS3dZRotation: 'Вращение вокруг оси Z',
   ribbonS3dKeepTextFlat: 'Сохранять текст плоским',
   ribbonS3dReset: 'Сброс',
+  ribbonS3dDistance: 'Расстояние от земли',
   ribbonS3dMatMatte: 'Матовый',
   ribbonS3dMatWarmMatte: 'Теплый матовый',
   ribbonS3dMatPlastic: 'Пластик',

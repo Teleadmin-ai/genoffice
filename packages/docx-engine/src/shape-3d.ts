@@ -55,6 +55,7 @@ export function shape3dPatchOf(
       extrusion: null,
       extrusionColor: null,
       contour: null,
+      z: null,
     }
   const patch: Shape3dPatch = {}
   const camera = cameraOf(now)
@@ -80,6 +81,7 @@ export function shape3dPatchOf(
     patch.extrusionColor = now?.extrusionColor ? hash(now.extrusionColor) : null
   if (!same(base?.contour, now?.contour))
     patch.contour = now?.contour ? { w: now.contour.wEmu, color: hash(now.contour.color) } : null
+  if (!same(base?.zEmu || undefined, now?.zEmu || undefined)) patch.z = now?.zEmu || null
   return patch
 }
 
@@ -187,4 +189,20 @@ export function patchBodyPrFlatText(drawingXml: string, flat: boolean): string {
       : cleared + '<a:flatTx/>'
   }
   return drawingXml.slice(0, open.index + open[0].length) + nextInner + drawingXml.slice(end)
+}
+
+/**
+ * A drawing with the 3-D of its one picture patched (Format Picture > 3-D):
+ * the pic:spPr takes the parts as a shape's spPr does. A drawing with no
+ * single picture is returned as it is.
+ */
+export function patchPicture3d(drawingXml: string, patch: Shape3dPatch): string {
+  if (!has3dPatch(patch)) return drawingXml
+  const all = drawingXml.match(/<pic:spPr\b[^>]*?(?:\/>|>[\s\S]*?<\/pic:spPr>)/g)
+  if (all?.length !== 1) return drawingXml
+  const spPr = all[0]!
+  // a self-closed pic:spPr opens up to take the parts
+  const open = spPr.endsWith('/>') ? spPr.replace(/\s*\/>$/, '></pic:spPr>') : spPr
+  const at = drawingXml.indexOf(spPr)
+  return drawingXml.slice(0, at) + patchSpPr3d(open, patch) + drawingXml.slice(at + spPr.length)
 }

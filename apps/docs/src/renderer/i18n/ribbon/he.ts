@@ -1833,6 +1833,7 @@ export const he = {
   ribbonS3dZRotation: 'סיבוב Z',
   ribbonS3dKeepTextFlat: 'השאר טקסט שטוח',
   ribbonS3dReset: 'איפוס',
+  ribbonS3dDistance: 'מרחק מהקרקע',
   ribbonS3dMatMatte: 'מט',
   ribbonS3dMatWarmMatte: 'מט חם',
   ribbonS3dMatPlastic: 'פלסטיק',

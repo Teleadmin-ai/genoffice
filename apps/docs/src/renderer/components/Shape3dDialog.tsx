@@ -43,9 +43,10 @@ export interface Draft {
   /** a:camera fov in degrees; null is the preset's */
   fov: number | null
   flatText: boolean
+  /** a:sp3d z: Distance from ground (EMU, either side of the ground) */
+  zEmu: number
   /** what the shape has that the dialog has no box for, carried over unchanged */
   lightDir?: string
-  zEmu?: number
 }
 
 /** the boxes as they open on a shape's 3-D */
@@ -64,8 +65,8 @@ export function draftOf(s: TextboxScene3D | undefined): Draft {
     rot: s?.cameraRot ? { ...s.cameraRot } : null,
     fov: s?.cameraFov ? s.cameraFov / ANGLE : null,
     flatText: !!s?.flatText,
+    zEmu: s?.zEmu ?? 0,
     ...(s?.lightDir ? { lightDir: s.lightDir } : {}),
-    ...(s?.zEmu ? { zEmu: s.zEmu } : {}),
   }
 }
 
@@ -114,14 +115,19 @@ export function shape3dEditFromDialog(was: TextboxScene3D | undefined, draft: Dr
   }
 }
 
-/** Format Shape's 3-D Format and 3-D Rotation for the selected shape */
+/**
+ * Format Shape's 3-D Format and 3-D Rotation for the selected shape, or
+ * Format Picture's for the selected picture (`picture`: no text to keep flat)
+ */
 export function Shape3dDialog({
   current,
+  picture,
   title,
   onApply,
   onClose,
 }: {
   current: TextboxScene3D | undefined
+  picture?: boolean
   title: string
   onApply: (edit: Shape3dEdit) => void
   onClose: () => void
@@ -356,15 +362,28 @@ export function Shape3dDialog({
               set({ fov: Math.max(0, Math.min(180, deg)) }),
             )}
         </div>
-        <label className="tco-check">
-          <input
-            type="checkbox"
-            name="flatText"
-            checked={d.flatText}
-            onChange={(e) => set({ flatText: e.target.checked })}
+        <div className="tco-grid shape-3d-grid" data-row="distance">
+          <span>{t('ribbonS3dDistance')}</span>
+          <LengthInput
+            value={d.zEmu / EMU_PER_TWIP}
+            min={-MAX_TWIPS}
+            max={MAX_TWIPS}
+            live
+            ariaLabel={t('ribbonS3dDistance')}
+            onCommit={(tw) => set({ zEmu: Math.round((tw ?? 0) * EMU_PER_TWIP) })}
           />
-          {t('ribbonS3dKeepTextFlat')}
-        </label>
+        </div>
+        {!picture && (
+          <label className="tco-check">
+            <input
+              type="checkbox"
+              name="flatText"
+              checked={d.flatText}
+              onChange={(e) => set({ flatText: e.target.checked })}
+            />
+            {t('ribbonS3dKeepTextFlat')}
+          </label>
+        )}
       </fieldset>
       <div className="shape-3d-reset">
         <button

@@ -13356,6 +13356,7 @@ export function App() {
       {editor && showShape3d && selectedShape3d(editor) && (
         <Shape3dDialog
           current={selectedShape3d(editor)!.scene3d}
+          picture={!!selectedShape3d(editor)!.picture}
           title={t('ribbonFx3dOptions').replace(/(?:\u2026|\.{3})$/, '')}
           onApply={(edit) =>
             runCommand(

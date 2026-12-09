@@ -1871,6 +1871,7 @@ export const pt = {
   ribbonS3dZRotation: 'Rotação Z',
   ribbonS3dKeepTextFlat: 'Manter texto plano',
   ribbonS3dReset: 'Redefinir',
+  ribbonS3dDistance: 'Distância do solo',
   ribbonS3dMatMatte: 'Fosco',
   ribbonS3dMatWarmMatte: 'Fosco quente',
   ribbonS3dMatPlastic: 'Plástico',

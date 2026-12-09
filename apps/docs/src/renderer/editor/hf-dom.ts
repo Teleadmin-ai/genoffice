@@ -32,7 +32,8 @@ import { borderCssStyle, borderDrawnPx, cellDiagonalCss, isDrawnBorder } from '.
 import { effectivePPrStyle, effectiveRPrStyle } from './effective-css'
 import { setDkBackground, setDkBackgroundImage, setDkBorder, setDkColor } from './dark-page'
 import { INLINE_RULE_CLASS, inlineRuleDecls } from './inline-rule'
-import { runPictureCropDecls } from './image-rotation'
+import { runPictureCrop, runPictureCropDecls } from './image-rotation'
+import { picture3dStyle } from './shape-3d'
 import { hfParasOf } from './hf-text'
 import { docHyphenationSig } from './hyphenation'
 import {
@@ -1572,8 +1573,9 @@ function hfRunNodes(
       host.append(rule)
       if (!run.text) return
     } else if (run.image) {
-      const im = hfImgNode(run.image)
-      const crop = runPictureCropDecls(run.image)
+      const im = hfImgNode(run.image, runPictureCrop(run.image))
+      // a picture in 3-D is the background of its box, which carries the crop itself
+      const crop = im.dataset.picture3d ? [] : runPictureCropDecls(run.image)
       if (crop.length) im.setAttribute('style', `${im.style.cssText};${crop.join(';')}`)
       im.classList.add(imgClass)
       host.append(im)
@@ -1614,18 +1616,40 @@ function hfTabStrutNode(heightPx: number): HTMLElement {
   return strut
 }
 
-function hfImgNode(img: {
-  dataUrl: string
-  widthPx?: number
-  heightPx?: number
-  crop?: HfImage['crop']
-}): HTMLElement {
+function hfImgNode(
+  img: {
+    dataUrl: string
+    widthPx?: number
+    heightPx?: number
+    crop?: HfImage['crop']
+    scene3d?: HfImage['scene3d']
+  },
+  /** the crop a picture in a line of text keeps in its xml (runPictureCrop), for its 3-D box */
+  runCrop?: HfImage['crop'] | null,
+): HTMLElement {
   const im = document.createElement('img')
   im.src = img.dataUrl
   im.alt = ''
   im.draggable = false
+  // Format Picture > 3-D, drawn as in the body (picture3dStyle)
+  const fx3d =
+    img.widthPx && img.heightPx
+      ? picture3dStyle({
+          src: img.dataUrl,
+          widthPx: img.widthPx,
+          heightPx: img.heightPx,
+          scene3d: img.scene3d,
+          crop: img.crop ?? runCrop,
+        })
+      : null
+  // what places the picture composes its own transform ahead of this one (hfPlacedTransform)
+  const mapTo = (el: HTMLElement) => {
+    if (!fx3d) return
+    el.dataset.fx3d = fx3d.transform.join(' ')
+    el.style.transform = el.dataset.fx3d
+  }
   const c = img.crop
-  if (c && img.widthPx && img.heightPx) {
+  if (c && img.widthPx && img.heightPx && !fx3d?.decls.length) {
     const span = (a: number, b: number) => Math.max(0.01, 1 - a - b)
     const sw = img.widthPx / span(c.l, c.r)
     const sh = img.heightPx / span(c.t, c.b)
@@ -1641,11 +1665,24 @@ function hfImgNode(img: {
     // not position the wrapper itself
     win.style.position = 'relative'
     win.append(im)
+    // a camera that only revolves the picture turns the window
+    mapTo(win)
     return win
   }
   if (img.widthPx) im.style.width = `${img.widthPx}px`
   if (img.heightPx) im.style.height = `${img.heightPx}px`
+  if (fx3d?.decls.length) {
+    // the crop window is the background's own (picture3dStyle)
+    im.setAttribute('style', `${im.style.cssText};${fx3d.decls.join(';')}`)
+    im.dataset.picture3d = '1'
+  }
+  mapTo(im)
   return im
+}
+
+/** a placement transform, then the picture's own 3-D map (hfImgNode) */
+function hfPlacedTransform(el: HTMLElement, placement: string | undefined): string {
+  return [placement, el.dataset.fx3d].filter(Boolean).join(' ')
 }
 
 /** stacking level of a floating strip picture: none behind text, in front of
@@ -1681,7 +1718,7 @@ export function makeHfFloatImgEl(img: HfImage, box: HfFloatBox, host: 'gap' | 'l
     el.style.left = `${paperX - (box.hostLeft ?? box.marginLeft)}px`
     el.style.top = `${p.y - box.marginTop}px`
   }
-  const transform = hfFloatTransform(img, p)
+  const transform = hfPlacedTransform(el, hfFloatTransform(img, p))
   if (transform) el.style.transform = transform
   if (img.widthPx) el.style.width = `${img.widthPx}px`
   // hairline shapes (a 0.25pt rule) still get one device pixel, as in Word
@@ -2138,7 +2175,8 @@ export function makeGapHfEl(opts: {
     anchor.classList.add('page-hf-anchor')
     const el = hfImgNode(img)
     const rowLeft = hfRowBoxLeftPx(paras[img.anchorPara!]?.row, rowGeom, img.posHRel === 'margin')
-    assignStyle(el, hfAnchoredImgStyle(img, geom, rowLeft))
+    const placed = hfAnchoredImgStyle(img, geom, rowLeft)
+    assignStyle(el, { ...placed, transform: hfPlacedTransform(el, placed.transform) })
     anchor.append(el)
   }
   return wrap

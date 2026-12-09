@@ -26,6 +26,7 @@ import {
   inPlaneRotationDeg,
   outlinePath,
   planeAffine,
+  projectPlanePoint,
   roundRectRing,
   type ExtrusionRender,
   type Scene3DProps,
@@ -114,6 +115,11 @@ export interface Shape3dRender {
    * lies on the face. Absent when the face is the box as it stands.
    */
   warp?: number[]
+  /**
+   * The front is a picture the box shows: what lies behind it (walls, the
+   * contour) must not cover it, whatever order the faces come in.
+   */
+  pictureFront?: true
 }
 
 /** below this the face is seen edge on: text squeezed to nothing is left flat */
@@ -332,12 +338,46 @@ function picture3dRender(
   })
   const projection = result?.projection
   if (!projection) return null
-  const faces = [...projection.behind, ...projection.veils]
-  if (!faces.length && isIdentity(projection.matrix)) return null
+  // seen head-on with nothing around it, the picture is its flat self
+  if (!projection.behind.length && !projection.veils.length && isIdentity(projection.matrix))
+    return null
+  // the picture's line lies on its front, over the bevel's bands, as Slides strokes it
+  const outline = box.borderColor ? frontOutline(rings, projection.matrix) : null
+  const faces = [
+    ...projection.behind,
+    ...projection.veils,
+    ...(outline
+      ? [
+          {
+            path: outline,
+            color: 'transparent',
+            stroke: hex(box.borderColor!),
+            strokeWidthPx,
+            veil: true as const,
+          },
+        ]
+      : []),
+  ]
   return {
     extrusion: { faces, ...(projection.silhouette ? { shadowPath: projection.silhouette } : {}) },
     ...(isIdentity(projection.matrix) ? {} : { warp: projection.matrix }),
+    pictureFront: true,
   }
+}
+
+/** the outline's rings where the camera puts the front; null when a point is behind the eye */
+function frontOutline(rings: number[][], matrix: number[]): string | null {
+  const parts: string[] = []
+  for (const ring of rings) {
+    const pts: string[] = []
+    for (let i = 0; i + 1 < ring.length; i += 2) {
+      const p = projectPlanePoint(matrix, ring[i]!, ring[i + 1]!)
+      if (!p) return null
+      pts.push(`${R(p[0])} ${R(p[1])}`)
+    }
+    parts.push(`M ${pts.join(' L ')} Z`)
+  }
+  return parts.join(' ')
 }
 
 /** Bounding box of every face (local px), strokes included. */
@@ -415,6 +455,7 @@ export function shape3dCss(
   w: number,
   h: number,
   warp?: number[],
+  opts?: { pictureFront?: boolean },
 ): string | null {
   if (warp) {
     const drawn = unwarpFaces(ext, warp)
@@ -430,15 +471,32 @@ export function shape3dCss(
   const y1 = Math.ceil(Math.max(h, b.y1) + 1)
   const vw = x1 - x0
   const vh = y1 - y0
-  const faces = ext.faces
-    .map((face) => {
-      const fill = ext.wireframe ? 'fill="none"' : paintAttrs('fill', face.color)
-      const stroke = face.stroke
-        ? `${paintAttrs('stroke', face.stroke)} stroke-width="${R(face.strokeWidthPx ?? 1)}" stroke-linejoin="round"`
-        : ''
-      return `<path d="${face.path}" ${fill} ${stroke} fill-rule="evenodd"/>`
-    })
-    .join('')
+  const draw = (face: ExtrusionRender['faces'][number]) => {
+    const fill = ext.wireframe ? 'fill="none"' : paintAttrs('fill', face.color)
+    const stroke = face.stroke
+      ? `${paintAttrs('stroke', face.stroke)} stroke-width="${R(face.strokeWidthPx ?? 1)}" stroke-linejoin="round"`
+      : ''
+    return `<path d="${face.path}" ${fill} ${stroke} fill-rule="evenodd"/>`
+  }
+  let faces: string
+  if (opts?.pictureFront) {
+    // in the box's own px the picture is the box: what lies behind it is cut
+    // away there, what lies on it (the bevel's bands, its line) is drawn over
+    const behind = ext.faces
+      .filter((f) => !f.veil)
+      .map(draw)
+      .join('')
+    const over = ext.faces
+      .filter((f) => f.veil)
+      .map(draw)
+      .join('')
+    const cut =
+      `<clipPath id="b"><path clip-rule="evenodd" ` +
+      `d="M ${x0} ${y0} H ${x1} V ${y1} H ${x0} Z M 0 0 V ${R(h)} H ${R(w)} V 0 Z"/></clipPath>`
+    faces = `${cut}${behind ? `<g clip-path="url(#b)">${behind}</g>` : ''}${over}`
+  } else {
+    faces = ext.faces.map(draw).join('')
+  }
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${vw}" height="${vh}" ` +
     `viewBox="${x0} ${y0} ${vw} ${vh}">${faces}</svg>`
@@ -451,3 +509,104 @@ export function shape3dCss(
     'border-image-repeat:stretch',
   ].join(';')
 }
+
+/** what Format Picture > 3-D puts on the element that shows a picture */
+export interface Picture3dStyle {
+  /** the picture's turn, then the front's map (its flips folded in), in transform order */
+  transform: string[]
+  /**
+   * Declarations for that element: the picture as its background, under the
+   * faces drawn as its border image (the element's own content is emptied, so
+   * the bevel's bands and the line come over the picture). Empty when the
+   * camera only turns the picture in its plane.
+   */
+  decls: string[]
+  /** the faces alone, for an element laid over a picture drawn by its children (a crop window) */
+  faces: string
+}
+
+/**
+ * Format Picture > 3-D on a picture of the text (an image block or a picture
+ * in a line of text), drawn as Slides draws a picture in 3-D. Null when it
+ * stays flat; the picture's line is then the element's own border.
+ */
+export function picture3dStyle(p: {
+  src: string
+  widthPx: number
+  heightPx: number
+  scene3d: TextboxScene3D | null | undefined
+  border?: { color: string; widthPt: number } | null
+  rotDeg?: number | null
+  flipH?: boolean | null
+  flipV?: boolean | null
+  /** the kept window of the picture, in fractions of each side (a:srcRect); negative leaves room */
+  crop?: { l: number; t: number; r: number; b: number } | null
+}): Picture3dStyle | null {
+  const w = Number(p.widthPx)
+  const h = Number(p.heightPx)
+  if (!p.scene3d || !(w > 0) || !(h > 0) || !p.src) return null
+  const box: TextboxDisplay = {
+    paras: [],
+    widthPx: w,
+    heightPx: h,
+    fillImageDataUrl: p.src,
+    ...(p.border
+      ? { borderColor: p.border.color, borderWidthPx: (p.border.widthPt * 96) / 72 }
+      : {}),
+    ...(p.rotDeg ? { rotDeg: Number(p.rotDeg) } : {}),
+    ...(p.flipH ? { flipH: true } : {}),
+    ...(p.flipV ? { flipV: true } : {}),
+    scene3d: p.scene3d,
+  }
+  const turn = boxTurnDeg(box)
+  const rotate = turn ? [`rotate(${R(turn)}deg)`] : []
+  const flips = [p.flipH ? 'scaleX(-1)' : '', p.flipV ? 'scaleY(-1)' : ''].filter(Boolean)
+  const r = shape3dRender(box, w, h)
+  if (!r?.extrusion) {
+    // a camera that only revolves the picture adds to its turn
+    return turn !== (Number(p.rotDeg) || 0)
+      ? { transform: [...rotate, ...flips], decls: [], faces: '' }
+      : null
+  }
+  // the picture turns over whole: the mirror goes into the front's map, so the faces undo it
+  const warp =
+    p.flipH || p.flipV ? mul3(r.warp ?? IDENTITY3, mirror3(!!p.flipH, !!p.flipV, w, h)) : r.warp
+  const css = shape3dCss(r.extrusion, w, h, warp, { pictureFront: true })
+  if (!css) return null
+  return {
+    transform: [...rotate, ...(warp ? [warpCss(warp, w, h)] : [])],
+    decls: [
+      // the content box is emptied: the picture is the background, under the faces
+      `width:${R(w)}px`,
+      `height:${R(h)}px`,
+      'box-sizing:border-box',
+      `padding:${R(h / 2)}px ${R(w / 2)}px`,
+      pictureBackground(p.src, w, h, p.crop),
+      'border:0',
+      'max-width:none',
+      // one declaration each (the faces' svg is URI-encoded: no bare ';' inside), so React styles can take them
+      ...css.split(';'),
+    ],
+    faces: css,
+  }
+}
+
+/** the picture as the background of its emptied box: the crop's window stretched over it, as Word draws it */
+function pictureBackground(
+  src: string,
+  w: number,
+  h: number,
+  crop: { l: number; t: number; r: number; b: number } | null | undefined,
+): string {
+  const url = `url("${src.replace(/"/g, '%22')}")`
+  if (!crop) return `background:${url} 0 0 / 100% 100% no-repeat`
+  const keepW = 1 - crop.l - crop.r
+  const keepH = 1 - crop.t - crop.b
+  // Word draws nothing once the crop leaves no part of the picture
+  if (!(keepW > 0) || !(keepH > 0)) return 'background:none'
+  const sw = w / keepW
+  const sh = h / keepH
+  return `background:${url} ${R(-crop.l * sw)}px ${R(-crop.t * sh)}px / ${R(sw)}px ${R(sh)}px no-repeat`
+}
+
+const IDENTITY3 = [1, 0, 0, 0, 1, 0, 0, 0, 1]

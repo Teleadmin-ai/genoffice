@@ -146,7 +146,7 @@ export function pictureLayerDecls(layers: PictureLayer[] | null | undefined): st
  * layer carries its own).
  */
 export function runPictureCropDecls(image: { xml?: string | null; layers?: unknown }): string[] {
-  const crop = image.layers ? null : pictureCropOf(image.xml ?? '')
+  const crop = runPictureCrop(image)
   if (!crop) return []
   const { l, t, r, b } = crop
   // Word draws nothing once the crop leaves no part of the picture
@@ -154,6 +154,14 @@ export function runPictureCropDecls(image: { xml?: string | null; layers?: unkno
   const pct = (v: number) => `${Number((v * 100).toFixed(3))}%`
   // the window is stretched over the extent, also where the host's pictures keep their proportions
   return [`object-view-box:inset(${pct(t)} ${pct(r)} ${pct(b)} ${pct(l)})`, 'object-fit:fill']
+}
+
+/** the crop of a picture in a line of text, in fractions of each side; none for a picture of layers */
+export function runPictureCrop(image: {
+  xml?: string | null
+  layers?: unknown
+}): { l: number; t: number; r: number; b: number } | null {
+  return image.layers ? null : pictureCropOf(image.xml ?? '')
 }
 
 /** runPictureCropDecls as a style object (the header / footer strips are drawn through React too) */

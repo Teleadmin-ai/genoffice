@@ -2507,12 +2507,16 @@ export function textboxBoxStyle(
     !isStraightLineKind(box.prst) &&
     !!box.fillImageDataUrl &&
     box.paras.length === 0
-  const warp = shape3d?.warp
-    ? flipsWholeBox
-      ? mul3(shape3d.warp, mirror3(!!box.flipH, !!box.flipV, boxW, boxH))
-      : shape3d.warp
-    : undefined
-  const fx3dCss = shape3d?.extrusion ? shape3dCss(shape3d.extrusion, boxW, boxH, warp) : null
+  const warp =
+    flipsWholeBox && shape3d?.extrusion
+      ? mul3(
+          shape3d.warp ?? [1, 0, 0, 0, 1, 0, 0, 0, 1],
+          mirror3(!!box.flipH, !!box.flipV, boxW, boxH),
+        )
+      : shape3d?.warp
+  const fx3dCss = shape3d?.extrusion
+    ? shape3dCss(shape3d.extrusion, boxW, boxH, warp, { pictureFront: !!shape3d.pictureFront })
+    : null
   // the face's map, once its faces could be drawn through it
   const warpTransform = warp && fx3dCss ? warpCss(warp, boxW, boxH) : ''
   const rotDeg = boxTurnDeg(box)

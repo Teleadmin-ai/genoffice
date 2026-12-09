@@ -197,6 +197,7 @@ import {
   lineBoxOf,
   resolveAnchorPagePos,
   resolveAnchorPageYEmu,
+  pictureScene3d,
   shapeScene3d,
   sideMarginXEmu,
   type StyleEffect3d,
@@ -5746,6 +5747,9 @@ function buildRun(
         if (cy > 0) image.heightPx = emuToPx(cy)
         const border = picBorderOf(drawingXml)
         if (border) image.border = border
+        // a picture group's members are drawn as its layers, flat
+        const scene3d = layers ? undefined : pictureScene3d(drawingXml, theme)
+        if (scene3d) image.scene3d = scene3d
         const xf = picTransformOf(drawingXml)
         if (xf.rotDeg !== undefined) image.rotDeg = xf.rotDeg
         if (xf.flipH) image.flipH = true
@@ -7194,6 +7198,8 @@ async function hfImages(
       }
       if (crop.l || crop.t || crop.r || crop.b) image.crop = crop
     }
+    const scene3d = pictureScene3d(frag)
+    if (scene3d) image.scene3d = scene3d
     if (/<wp:anchor[\s>]/.test(frag)) {
       image.floating = true
       const z = stackOf(frag)
@@ -9205,6 +9211,7 @@ type ImageMeta = Pick<
   | 'imageEffects'
   | 'imageFillRect'
   | 'imageBorder'
+  | 'imageScene3d'
 > & {
   /** wp:anchor allowOverlap="0": Word displaces the object out of a colliding anchor's box */
   imageNoOverlap?: boolean
@@ -9512,6 +9519,8 @@ function imageMeta(xml: string, ctx?: BuildContext): ImageMeta {
   if (descr) meta.imageAlt = decodeEntities(descr)
   const border = picBorderOf(xml)
   if (border) meta.imageBorder = border
+  const scene3d = pictureScene3d(xml, ctx?.themeColors)
+  if (scene3d) meta.imageScene3d = scene3d
   // source crop (a:srcRect) and fill placement (a:stretch/a:fillRect): applied
   // by the renderer as an overflow-hidden window over a scaled/offset image
   const srcRect = /<a:srcRect\s[^>]*\/>/.exec(xml)?.[0]

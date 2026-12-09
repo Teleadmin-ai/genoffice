@@ -60,7 +60,9 @@ import { fromHfParagraph, toStyleRecord } from '../editor/para-layout-spec'
 import { hfEditablePara, mountHfEditor, type HfEditorHandle } from '../editor/hf-editor'
 import { dkStyleProps } from '../editor/dark-page'
 import { INLINE_RULE_CLASS, inlineRuleStyle } from '../editor/inline-rule'
-import { runPictureCropStyle } from '../editor/image-rotation'
+import { runPictureCrop, runPictureCropStyle } from '../editor/image-rotation'
+import { picture3dStyle } from '../editor/shape-3d'
+import { declsToStyle } from '../editor/run-typography'
 import { textColorValue } from '../editor/text-color'
 import { declStyle, textFillDecls } from '../editor/text-effects'
 import { textOutlineCssValue } from '../editor/text-outline'
@@ -386,6 +388,35 @@ export function HfContent({
     ...(spacing[i].top ? { marginTop: `${spacing[i].top}px` } : {}),
     ...(spacing[i].bottom ? { marginBottom: `${spacing[i].bottom}px` } : {}),
   })
+  const runImg = (image: NonNullable<Run['image']>, imgClass: string) => {
+    const src = image.vectorUrl ?? image.dataUrl
+    // Format Picture > 3-D, drawn as in the body: the picture becomes the
+    // background of its box (crop included), under the faces
+    const fx3d =
+      image.widthPx && image.heightPx && !image.layers
+        ? picture3dStyle({
+            src,
+            widthPx: image.widthPx,
+            heightPx: image.heightPx,
+            scene3d: image.scene3d,
+            crop: runPictureCrop(image),
+          })
+        : null
+    return (
+      <img
+        className={imgClass}
+        src={src}
+        alt=""
+        draggable={false}
+        style={{
+          ...(image.widthPx ? { width: image.widthPx } : {}),
+          ...(image.heightPx ? { height: image.heightPx } : {}),
+          ...(fx3d?.decls.length ? declsToStyle(fx3d.decls) : runPictureCropStyle(image)),
+          ...(fx3d?.transform.length ? { transform: fx3d.transform.join(' ') } : {}),
+        }}
+      />
+    )
+  }
   const runSpans = (runs: Run[], imgClass: string) => {
     const texts = runs.map((run) => display(run.text))
     const pieces = hyphenPieces(texts)
@@ -400,19 +431,7 @@ export function HfContent({
             })}
           />
         )}
-        {run.image && !run.image.rule && (
-          <img
-            className={imgClass}
-            src={run.image.vectorUrl ?? run.image.dataUrl}
-            alt=""
-            draggable={false}
-            style={{
-              ...(run.image.widthPx ? { width: run.image.widthPx } : {}),
-              ...(run.image.heightPx ? { height: run.image.heightPx } : {}),
-              ...runPictureCropStyle(run.image),
-            }}
-          />
-        )}
+        {run.image && !run.image.rule && runImg(run.image, imgClass)}
         {pieces && pieces[l].length > 1 ? <HyphenatedText pieces={pieces[l]} /> : texts[l]}
       </span>
     ))

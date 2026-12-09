@@ -521,6 +521,8 @@ export interface Run {
     noOverlap?: boolean
     /** picture outline (pic:spPr a:ln solid fill, display-only) */
     border?: { color: string; widthPt: number }
+    /** Format Picture > 3-D Format / 3-D Rotation (pic:spPr a:scene3d + a:sp3d) */
+    scene3d?: TextboxScene3D
     /** wp:positionV relativeFrom="line" align="center": the floating picture
      *  centers on its anchor line instead of hanging below it (display-only) */
     lineCenterV?: boolean
@@ -1487,6 +1489,8 @@ export interface HfImage {
   anchorPara?: number
   /** source crop (a:srcRect) as fractions of the source picture (display-only) */
   crop?: { l: number; t: number; r: number; b: number }
+  /** Format Picture > 3-D (pic:spPr a:scene3d + a:sp3d), display-only */
+  scene3d?: TextboxScene3D
   /** ordinal of its <w:drawing> in the part XML: set on single-picture anchors,
    *  the ones the strip can move and resize (HeaderFooter.pictureEdits keys) */
   drawing?: number
@@ -2218,6 +2222,8 @@ export interface NewImage {
   /** mirror flips (a:xfrm flipH/flipV) */
   flipH?: boolean
   flipV?: boolean
+  /** Format Picture > 3-D Format / 3-D Rotation, written into the picture's pic:spPr */
+  scene3d?: TextboxScene3D
 }
 
 export type BlockType = 'paragraph' | 'heading' | 'listItem' | 'table' | 'image' | 'passthrough'
@@ -2400,6 +2406,8 @@ export interface Block {
   imageLink?: string
   /** picture outline (pic:spPr a:ln solid fill; display-only, like crop) */
   imageBorder?: { color: string; widthPt: number }
+  /** Format Picture > 3-D Format / 3-D Rotation (pic:spPr a:scene3d + a:sp3d) */
+  imageScene3d?: TextboxScene3D
   /** editable structure (type === 'table'); untouched original XML still saves byte-identically */
   table?: TableModel
   /** display-only rendering for field passthrough paragraphs (TOC lines etc.) */

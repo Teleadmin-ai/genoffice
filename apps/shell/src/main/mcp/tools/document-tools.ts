@@ -523,7 +523,7 @@ function createDocxContentTools(deps: DocToolDeps, host: SessionHost): McpToolDe
       name: 'apply_ops',
       description:
         'Apply formatting commands to the visible document (font, paragraph format, heading level, ' +
-        'find/replace, list/indent, shape 3-D bevel/depth/rotation with setShape3d, etc.). ' +
+        'find/replace, list/indent, shape and picture 3-D bevel/depth/rotation with setShape3d, etc.). ' +
         '`ops` is the same batch format the built-in AI editor accepts; ' +
         'the whole batch is atomic. Use read_document for block indexes.',
       inputSchema: {

@@ -1866,6 +1866,7 @@ export const hi = {
   ribbonS3dZRotation: 'Z घुमाव',
   ribbonS3dKeepTextFlat: 'पाठ को समतल रखें',
   ribbonS3dReset: 'रीसेट करें',
+  ribbonS3dDistance: 'धरातल से दूरी',
   ribbonS3dMatMatte: 'मैट',
   ribbonS3dMatWarmMatte: 'गर्म मैट',
   ribbonS3dMatPlastic: 'प्लास्टिक',

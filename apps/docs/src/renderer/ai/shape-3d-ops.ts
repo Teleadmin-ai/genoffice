@@ -1,6 +1,12 @@
 import type { Node as PmNode } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
-import type { Shape3dPatch, TextboxDisplay, TextboxScene3D } from '@genoffice/docx-engine'
+import {
+  applyShape3dPatch,
+  has3dPatch,
+  type Shape3dPatch,
+  type TextboxDisplay,
+  type TextboxScene3D,
+} from '@genoffice/docx-engine'
 import {
   cameraIsPerspective,
   cameraPresetRot,
@@ -14,7 +20,8 @@ import type { Op, OpDef, OpResult, RunEnv, Target, TopBlock } from './ops'
  * Word's Format Shape > 3-D Format and 3-D Rotation for the agent, the
  * built-in one and an MCP client alike (apply_ops): the same edit the ribbon's
  * galleries and the 3-D Options dialog make, on the shapes and text boxes of
- * the target blocks.
+ * the target blocks, or, in a block with none, on its pictures (Format
+ * Picture's 3-D).
  */
 
 export interface Shape3dOpHelpers {
@@ -44,6 +51,7 @@ const KEYS = [
   'material',
   'lighting',
   'lightAngle',
+  'distance',
   'keepTextFlat',
 ] as const
 
@@ -148,6 +156,8 @@ function problemOf(op: Op): string | null {
     !LIGHT_RIGS.includes(String(op.lighting))
   )
     return `lighting must be one of ${LIGHT_RIGS.filter((r) => !r.startsWith('legacy')).join(', ')} or null`
+  if (op.distance !== undefined && !(isNum(op.distance) && Math.abs(op.distance) <= MAX_PT))
+    return `distance must be ${-MAX_PT} to ${MAX_PT} points`
   if (op.keepTextFlat !== undefined && typeof op.keepTextFlat !== 'boolean')
     return 'keepTextFlat must be true or false'
   if (KEYS.every((k) => k === 'shapeIndex' || op[k] === undefined))
@@ -222,6 +232,7 @@ export function shape3dOpEdit(op: Op, cur: TextboxScene3D | undefined): Shape3dE
     patch.contour = w > 0 || op.contourColor !== undefined ? { w, color } : null
   }
   if (op.material !== undefined) patch.material = (op.material as string | null) ?? null
+  if (isNum(op.distance)) patch.z = op.distance ? pt(op.distance) : null
   if (op.lighting !== undefined || op.lightAngle !== undefined) {
     if (op.lighting === null && op.lightAngle === undefined) patch.lightRig = null
     else {
@@ -247,7 +258,7 @@ export function shape3dOpDefs(h: Shape3dOpHelpers): OpDef[] {
     {
       name: 'setShape3d',
       signature:
-        '{ op: "setShape3d", target, shapeIndex?, reset?: true, rotation?: camera preset|"none", rotationX?, rotationY?, rotationZ?, perspective?: degrees, bevel?: preset|"none", bevelWidth?, bevelHeight?: pt, bevelBottom?, bevelBottomWidth?, bevelBottomHeight?, depth?: pt, depthColor?: "#RRGGBB"|null, contour?: pt, contourColor?, material?, lighting?, lightAngle?: degrees, keepTextFlat?: boolean }  // Word Format Shape > 3-D Format / 3-D Rotation on the shapes and text boxes of the target blocks (all of them, or the shapeIndex-th of a block); rotation: isometricLeftDown|isometricRightUp|isometricTopUp|isometricBottomDown|isometricOffAxis1Left…|perspectiveFront|perspectiveLeft|perspectiveRight|perspectiveAbove|perspectiveBelow|perspectiveRelaxed…|obliqueTopLeft…; bevel: circle|relaxedInset|cross|coolSlant|angle|softRound|convex|slope|divot|riblet|hardEdge|artDeco; material: matte|warmMatte|plastic|metal|dkEdge|softEdge|flat|legacyWireframe|translucentPowder|clear|softmetal; lighting: threePt|balanced|soft|harsh|flood|contrasting|morning|sunrise|sunset|chilly|freezing|flat|twoPt|glow|brightRoom; reset takes all 3-D off first',
+        '{ op: "setShape3d", target, shapeIndex?, reset?: true, rotation?: camera preset|"none", rotationX?, rotationY?, rotationZ?, perspective?: degrees, bevel?: preset|"none", bevelWidth?, bevelHeight?: pt, bevelBottom?, bevelBottomWidth?, bevelBottomHeight?, depth?: pt, depthColor?: "#RRGGBB"|null, contour?: pt, contourColor?, material?, lighting?, lightAngle?: degrees, distance?: pt, keepTextFlat?: boolean }  // Word Format Shape > 3-D Format / 3-D Rotation on the shapes and text boxes of the target blocks (all of them, or the shapeIndex-th of a block); rotation: isometricLeftDown|isometricRightUp|isometricTopUp|isometricBottomDown|isometricOffAxis1Left…|perspectiveFront|perspectiveLeft|perspectiveRight|perspectiveAbove|perspectiveBelow|perspectiveRelaxed…|obliqueTopLeft…; bevel: circle|relaxedInset|cross|coolSlant|angle|softRound|convex|slope|divot|riblet|hardEdge|artDeco; material: matte|warmMatte|plastic|metal|dkEdge|softEdge|flat|legacyWireframe|translucentPowder|clear|softmetal; lighting: threePt|balanced|soft|harsh|flood|contrasting|morning|sunrise|sunset|chilly|freezing|flat|twoPt|glow|brightRoom; distance: Distance from ground in pt (negative sinks it); reset takes all 3-D off first. A target block with no shape takes the edit on its pictures (an image block, or the pictures in a paragraph\'s lines; shapeIndex then counts those); keepTextFlat does not apply to a picture',
       keys: KEYS,
       target: 'required',
       validate(op, where) {
@@ -265,7 +276,24 @@ export function shape3dOpDefs(h: Shape3dOpHelpers): OpDef[] {
         for (const b of matched) {
           const node = tr.doc.nodeAt(b.pos)
           const boxes = node?.attrs.textboxes as TextboxDisplay[] | null | undefined
-          if (!node || node.type.name !== 'docProtected' || !Array.isArray(boxes)) continue
+          if (!node) continue
+          if (node.type.name !== 'docProtected' || !Array.isArray(boxes) || !boxes.length) {
+            // Format Picture's 3-D on the block's pictures
+            const pictures = picturesOf(node, b.pos)
+            pictures.forEach((pic, i) => {
+              if (only !== null && i !== only) return
+              shapes++
+              const cur = (pic.node.attrs[pic.key] as TextboxScene3D | null) ?? undefined
+              const { patch } = shape3dOpEdit(op, cur)
+              if (!has3dPatch(patch)) return
+              const next = applyShape3dPatch(cur, patch) ?? null
+              if (JSON.stringify(next) === JSON.stringify(cur ?? null)) return
+              tr.setNodeMarkup(pic.pos, undefined, { ...pic.node.attrs, [pic.key]: next })
+              h.markChanged(tr, b.pos, ctx)
+              changed++
+            })
+            continue
+          }
           let touched = false
           const next = boxes.map((box, i) => {
             if ((only !== null && i !== only) || !takes3d(box)) return box
@@ -283,12 +311,36 @@ export function shape3dOpDefs(h: Shape3dOpHelpers): OpDef[] {
         }
         if (shapes === 0)
           throw new Error(
-            'setShape3d: the target blocks hold no shape or text box that takes 3-D (lines and read-only drawings do not)',
+            'setShape3d: the target blocks hold no shape, text box or picture that takes 3-D (lines and read-only drawings do not)',
           )
         return { op: 'setShape3d', matched: matched.length, changed, skippedProtected: 0 }
       },
     },
   ]
+}
+
+/** the pictures of a block Format Picture's 3-D applies to: the image block itself, or the pictures in its lines */
+function picturesOf(
+  node: PmNode,
+  pos: number,
+): Array<{ node: PmNode; pos: number; key: 'scene3d' | 'imageScene3d' }> {
+  if (node.type.name === 'docProtected')
+    return node.attrs.blockType === 'image' && node.attrs.imageDataUrl
+      ? [{ node, pos, key: 'imageScene3d' }]
+      : []
+  const out: Array<{ node: PmNode; pos: number; key: 'scene3d' }> = []
+  node.descendants((child, offset) => {
+    // a rule has no picture; a picture group's members are drawn flat as its layers
+    if (
+      child.type.name === 'docInlineImage' &&
+      child.attrs.dataUrl &&
+      !child.attrs.rule &&
+      !child.attrs.layers
+    )
+      out.push({ node: child, pos: pos + 1 + offset, key: 'scene3d' })
+    return true
+  })
+  return out
 }
 
 /** the apply_ops summary line for this op */

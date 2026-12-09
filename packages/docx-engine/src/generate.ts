@@ -1,6 +1,13 @@
 import { sdtCheckboxGlyphs, sdtCheckboxIsChecked, syncSdtCheckbox } from './checkbox-control'
 import { setDrawingRelSize, setVmlRelSize, type RelSize } from './relative-size'
-import { has3dPatch, patchBodyPrFlatText, patchSpPr3d, type Shape3dPatch } from './shape-3d'
+import {
+  has3dPatch,
+  patchBodyPrFlatText,
+  patchPicture3d,
+  patchSpPr3d,
+  shape3dPatchOf,
+  type Shape3dPatch,
+} from './shape-3d'
 import type {
   CellMargins,
   CharIndents,
@@ -19,6 +26,7 @@ import type {
   TextOutline,
   TextReflection,
   TextShadow,
+  TextboxScene3D,
   TextboxVert,
   TabStop,
   TableCell,
@@ -83,6 +91,8 @@ export interface ImagePatch {
   altText?: string
   /** source crop (a:srcRect) as fractions of the picture; the bytes stay; undefined keeps */
   crop?: { l: number; t: number; r: number; b: number }
+  /** Format Picture > 3-D: the parts of the picture's a:scene3d / a:sp3d that change */
+  scene3d?: Shape3dPatch
 }
 
 /** Sets the a:srcRect of the first picture in `xml`; a crop of nothing removes it. */
@@ -120,6 +130,7 @@ export function patchImageParagraphXml(xml: string, patch: ImagePatch): string {
   let out = xml
   if (patch.altText !== undefined) out = setDrawingAltText(out, patch.altText)
   if (patch.crop) out = setPictureCrop(out, patch.crop)
+  if (patch.scene3d) out = patchPicture3d(out, patch.scene3d)
   if (patch.rotDeg !== undefined || patch.flipH !== undefined || patch.flipV !== undefined) {
     // rotation/flip live on the pic's own xfrm, not an anchored textbox sibling's
     out = out.replace(/(<pic:spPr[^>]*>[\s\S]*?)<a:xfrm([^>]*)>/, (_whole, prefix, attrs) => {
@@ -3558,6 +3569,8 @@ export interface InlinePictureXmlOptions {
   rotDeg?: number
   flipH?: boolean
   flipV?: boolean
+  /** Format Picture > 3-D, written into the pic:spPr */
+  scene3d?: TextboxScene3D
 }
 
 /** The drawing re-sized to widthPx x heightPx: wp:extent and the picture's own
@@ -3611,7 +3624,7 @@ export function inlinePictureDrawingXml(o: InlinePictureXmlOptions): string {
   const blip = o.svgRId
     ? `<a:blip r:embed="${o.rId}"><a:extLst>${svgBlipExt(o.svgRId)}</a:extLst></a:blip>`
     : `<a:blip r:embed="${o.rId}"/>`
-  return (
+  const xml =
     '<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
     `<wp:extent cx="${cx}" cy="${cy}"/>` +
     `<wp:effectExtent l="${eeX}" t="${eeY}" r="${eeX}" b="${eeY}"/>` +
@@ -3624,7 +3637,7 @@ export function inlinePictureDrawingXml(o: InlinePictureXmlOptions): string {
     `<pic:spPr><a:xfrm${rot ? ` rot="${rot * 60000}"` : ''}${o.flipH ? ' flipH="1"' : ''}${o.flipV ? ' flipV="1"' : ''}><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
     '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
     '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>'
-  )
+  return o.scene3d ? patchPicture3d(xml, shape3dPatchOf(undefined, o.scene3d)) : xml
 }
 
 /**
