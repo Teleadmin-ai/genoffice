@@ -195,6 +195,9 @@ export const it = {
   dlgPivotAddCalc: '+ Aggiungi campo calcolato',
   dlgPivotTargetCell: 'Cella di destinazione',
   dlgPivotTargetPlaceholder: 'es. F1',
+  dlgPivotPlacement: 'Posizione della tabella pivot',
+  dlgPivotNewSheet: 'Nuovo foglio di lavoro',
+  dlgPivotExistingSheet: 'Foglio di lavoro esistente',
   dlgPivotTargetLocked:
     "Durante la modifica l'intervallo di output mantiene la cella superiore sinistra",
   dlgPivotNote:

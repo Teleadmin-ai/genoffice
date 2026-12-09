@@ -1118,13 +1118,20 @@ export async function planCellEditsToXlsx(
   slicerState: SheetSlicerState | null = null,
 ): Promise<MutationPlan> {
   // A pending pivot pins final coordinates for its source and output; shifts
-  // on either sheet, and sheet renames (worksheetSource@sheet), would desync
-  // the recorded ranges. Fail closed, mirroring the table-add guard.
+  // on either sheet would desync the recorded ranges. Fail closed, mirroring
+  // the table-add guard. Sheet management is fine as long as both sheets
+  // survive the save: a pivot may live on a sheet this save adds (Excel's
+  // "New Worksheet" placement), and a renamed source sheet is written into
+  // worksheetSource@sheet under its final name below.
   if (pivotAdditions.length > 0) {
-    if (sheetPlan !== undefined) {
+    const removed = new Set(sheetPlan?.removals ?? [])
+    const stranded = pivotAdditions.find(
+      (pivot) => removed.has(pivot.sheetName) || removed.has(pivot.sourceSheetName),
+    )
+    if (stranded !== undefined) {
       throw new Error(
-        'A new pivot cannot be saved together with sheet management changes — ' +
-          'save the pivot first.',
+        `A new pivot cannot be saved while its sheet is removed in the same save ` +
+          `(pivot "${stranded.name}").`,
       )
     }
     const pivotSheets = new Set(
@@ -1252,6 +1259,27 @@ export async function planCellEditsToXlsx(
     cloneXml = renameTablesInWorksheet(cloneXml, parts.tableNames)
     if (parts.relsXml !== null) pkg.add(relsPathFor(addition.path), parts.relsXml)
     pkg.add(addition.path, cloneXml)
+  }
+
+  // A new pivot's host and source parts, resolved while the package still
+  // lists every sheet under the name the request uses (an existing sheet by
+  // its original name, an added one by its added name): the sheet plan
+  // renames and drops entries before the pivots are written.
+  const pivotPartPaths = new Map<string, string>()
+  for (const sheetName of pivotAdditions.flatMap((pivot) => [
+    pivot.sheetName,
+    pivot.sourceSheetName,
+  ])) {
+    if (pivotPartPaths.has(sheetName)) continue
+    pivotPartPaths.set(
+      sheetName,
+      additionPaths.get(sheetName) ?? (await resolveWorksheetPath(pkg, sheetName)),
+    )
+  }
+  const pivotPartPath = (sheetName: string): string => {
+    const path = pivotPartPaths.get(sheetName)
+    if (path === undefined) throw new Error(`Sheet "${sheetName}" has no resolved worksheet part.`)
+    return path
   }
 
   // Formula caches can be refreshed on a sheet the user did not edit (a
@@ -1890,10 +1918,10 @@ export async function planCellEditsToXlsx(
     const resolvedPivots = []
     for (const addition of pivotAdditions) {
       resolvedPivots.push({
-        worksheetPath:
-          additionPaths.get(addition.sheetName) ??
-          (await resolveWorksheetPath(pkg, addition.sheetName)),
-        sourceSheetName: addition.sourceSheetName,
+        worksheetPath: pivotPartPath(addition.sheetName),
+        sourceWorksheetPath: pivotPartPath(addition.sourceSheetName),
+        // The cache names its source sheet as the saved workbook will.
+        sourceSheetName: renamedTo.get(addition.sourceSheetName) ?? addition.sourceSheetName,
         sourceArea: addition.sourceArea,
         location: addition.location,
         name: addition.name,

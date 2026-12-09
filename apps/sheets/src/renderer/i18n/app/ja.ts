@@ -423,8 +423,6 @@ export const ja = {
   appTableCreated: 'テーブルを作成しました — ⌘S で保存します。',
   appTableCreateFailed: 'テーブルを作成できません。',
   // Pivot-creation validation
-  appPivotOnAddedSheet:
-    'このセッションで新規作成したシートへのピボットテーブル作成には未対応です — 先に保存してください。',
   appPivotSourceNeedsRows: 'ピボットテーブルのソースデータにはヘッダー行とデータ行が必要です。',
   appPivotSourceRowLimit: 'ピボットテーブルのソースデータは最大 10,000 行です。',
   appPivotSourceColLimit: 'ピボットテーブルのソースデータは最大 200 列です。',
@@ -625,8 +623,6 @@ export const ja = {
   appSaveErrMultiSelectList:
     '複数選択リストの入力規則は xlsx に保存できません — 保存する前にそのルールを削除してください。',
   appSaveErrX14Cf: 'この範囲には拡張(x14)の条件付き書式があり、今のところ変更できません。',
-  appSaveErrPivotWithSheetOps:
-    '新規作成したピボットテーブルはシート管理の変更と一緒に保存できません — 先にピボットテーブルを保存してください。',
   appSaveErrPivotWithRowCol:
     '新規作成したピボットテーブルは同じシートの行/列の変更と一緒に保存できません — 先にピボットテーブルを保存してください。',
   appSaveErrTableWithRowCol:

@@ -192,6 +192,9 @@ export const cs = {
   dlgPivotAddCalc: '+ Přidat počítané pole',
   dlgPivotTargetCell: 'Cílová buňka',
   dlgPivotTargetPlaceholder: 'např. F1',
+  dlgPivotPlacement: 'Umístění kontingenční tabulky',
+  dlgPivotNewSheet: 'Nový list',
+  dlgPivotExistingSheet: 'Existující list',
   dlgPivotTargetLocked: 'Při úpravách si výstupní oblast zachová levou horní buňku',
   dlgPivotNote:
     'Vytvoří skutečnou kontingenční tabulku OOXML, kterou Excel/WPS po uložení rozpozná a dokáže aktualizovat.',

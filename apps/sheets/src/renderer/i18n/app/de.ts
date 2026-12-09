@@ -434,8 +434,6 @@ export const de = {
     'Wählen Sie zuerst den Datenbereich aus — Überschriften in der ersten Zeile.',
   appTableCreated: 'Tabelle erstellt — mit ⌘S speichern.',
   appTableCreateFailed: 'Die Tabelle kann nicht erstellt werden.',
-  appPivotOnAddedSheet:
-    'PivotTables auf in dieser Sitzung hinzugefügten Blättern werden noch nicht unterstützt — speichern Sie zuerst.',
   appPivotSourceNeedsRows: 'Die PivotTable-Quelle benötigt eine Kopfzeile plus Datenzeilen.',
   appPivotSourceRowLimit: 'Die PivotTable-Quelle ist auf 10.000 Datenzeilen begrenzt.',
   appPivotSourceColLimit: 'Die PivotTable-Quelle ist auf 200 Spalten begrenzt.',
@@ -640,8 +638,6 @@ export const de = {
     'Mehrfachauswahl-Listenüberprüfung kann nicht in xlsx gespeichert werden — löschen Sie die Regel vor dem Speichern.',
   appSaveErrX14Cf:
     'Dieser Bereich enthält erweiterte (x14) bedingte Formatierung und kann vorerst nicht geändert werden.',
-  appSaveErrPivotWithSheetOps:
-    'Eine neu erstellte PivotTable kann nicht zusammen mit Blattverwaltungsänderungen gespeichert werden — speichern Sie zuerst die PivotTable.',
   appSaveErrPivotWithRowCol:
     'Eine neu erstellte PivotTable kann nicht zusammen mit Zeilen-/Spaltenänderungen auf ihrem Blatt gespeichert werden — speichern Sie zuerst die PivotTable.',
   appSaveErrTableWithRowCol:

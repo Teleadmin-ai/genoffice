@@ -387,7 +387,6 @@ export const en = {
   appTableSelectRange: 'Select the data range first — headers in its first row.',
   appTableCreated: 'Table created — save with ⌘S.',
   appTableCreateFailed: 'Unable to create the table.',
-  appPivotOnAddedSheet: 'Pivots on sheets added this session are not supported yet — save first.',
   appPivotSourceNeedsRows: 'The pivot source needs a header row plus data rows.',
   appPivotSourceRowLimit: 'The pivot source is limited to 10,000 data rows.',
   appPivotSourceColLimit: 'The pivot source is limited to 200 columns.',
@@ -572,8 +571,6 @@ export const en = {
     'Multi-select list validation cannot be saved to xlsx — delete the rule before saving.',
   appSaveErrX14Cf:
     'This range has extended (x14) conditional formatting and cannot be modified yet.',
-  appSaveErrPivotWithSheetOps:
-    'A newly created PivotTable cannot be saved together with sheet-management changes — save the PivotTable first.',
   appSaveErrPivotWithRowCol:
     'A newly created PivotTable cannot be saved together with row/column changes on its sheet — save the PivotTable first.',
   appSaveErrTableWithRowCol:

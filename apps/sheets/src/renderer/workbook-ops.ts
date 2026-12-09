@@ -43,6 +43,7 @@ import {
 import { planFileTableRegistrations } from './file-tables'
 import { areasIntersect, fileTableArea, liveFileTables, optionsOfTableAdd } from './table-design'
 import { DEFAULT_TABLE_STYLE, builtinTablePalette, tableThemeJson } from './table-styles'
+import { ensureGridCovers } from './grid-growth'
 import { t } from './i18n/locale'
 import type { OoXmlPivotConfig, PivotField } from './PivotDialog'
 import type { PivotDefinition } from '@genoffice/xlsx-gateway/gateway/xlsx-pivot'
@@ -340,6 +341,21 @@ export interface PivotRelayoutTarget {
 
 const ALL_ITEMS_CAPTION = '(All)'
 
+/// A pivot grows with its data (a Fields-pane edit can add dozens of
+/// columns), and Univer sizes a new worksheet at 1000 x 20: make room before
+/// writing, as Excel's fixed 1048576 x 16384 grid always has.
+function growGridForPivot(
+  runtime: UniverRuntime,
+  worksheet: UniverWorksheet,
+  anchor: { row: number; column: number },
+  rows: number,
+  columns: number,
+): void {
+  if (!ensureGridCovers(runtime, worksheet, anchor.row + rows - 1, anchor.column + columns - 1)) {
+    throw new Error(t('appPivotCreateFailed'))
+  }
+}
+
 /// Returns the body (location) area of the written pivot.
 export function applyAiPivotAdd(
   runtime: UniverRuntime,
@@ -353,12 +369,6 @@ export function applyAiPivotAdd(
   const targetSheet = workbook?.getSheetBySheetId(targetSheetId)
   if (!sourceSheet) throw new Error(`Unknown sheet: ${op.sheetId}`)
   if (!targetSheet) throw new Error(`Unknown sheet: ${targetSheetId}`)
-  if (
-    state.editJournal.sheets.added.has(op.sheetId) ||
-    state.editJournal.sheets.added.has(targetSheetId)
-  ) {
-    throw new Error(t('appPivotOnAddedSheet'))
-  }
   const source = parseRange(op.sourceRange)
   const sourceRows = source.endRow - source.startRow + 1
   const sourceColumns = source.endColumn - source.startColumn + 1
@@ -453,6 +463,10 @@ export function applyAiPivotAdd(
       ...relayout.oldBounds,
       startRow: relayout.oldBounds.startRow - relayout.oldPageRows,
     }
+    const totalRows = Math.max(blockHeight, old.endRow - old.startRow + 1)
+    const totalColumns = Math.max(width, old.endColumn - old.startColumn + 1)
+    // The grown block must exist in the grid before its cells are read.
+    growGridForPivot(runtime, targetSheet, blockAnchor, totalRows, totalColumns)
     // Grown parts must be empty (same criteria as refresh growth); shrunken
     // parts are cleared via the union write.
     const assertEmpty = (row: number, column: number, rows: number, columns: number): void => {
@@ -475,8 +489,6 @@ export function applyAiPivotAdd(
       Math.min(old.endRow, block.endRow) - old.startRow + 1,
       block.endColumn - old.endColumn,
     )
-    const totalRows = Math.max(blockHeight, old.endRow - old.startRow + 1)
-    const totalColumns = Math.max(width, old.endColumn - old.startColumn + 1)
     const padded = Array.from({ length: totalRows }, (_, rowIndex) => {
       const row = matrix[rowIndex] ?? []
       return Array.from({ length: totalColumns }, (_, colIndex) => row[colIndex] ?? null)
@@ -487,6 +499,7 @@ export function applyAiPivotAdd(
         padded as unknown as Parameters<ReturnType<UniverWorksheet['getRange']>['setValues']>[0],
       )
   } else {
+    growGridForPivot(runtime, targetSheet, blockAnchor, blockHeight, width)
     targetSheet
       .getRange(blockAnchor.row, blockAnchor.column, blockHeight, width)
       .setValues(

@@ -1,7 +1,7 @@
 import { IRenderManagerService } from '@univerjs/engine-render'
 import { SheetSkeletonManagerService } from '@univerjs/sheets-ui'
 
-import type { UniverRuntime } from './univer-state'
+import type { UniverRuntime, UniverWorksheet } from './univer-state'
 
 /// Grows a worksheet's grid as the viewport approaches its edge.
 ///
@@ -131,22 +131,8 @@ export function installGridGrowth(runtime: UniverRuntime): () => void {
   let skeletonManager: SkeletonManagerLike | null = null
 
   const currentSkeletonManager = (): SkeletonManagerLike | null => {
-    if (skeletonManager) return skeletonManager
-    try {
-      const workbook = runtime.univerAPI.getActiveWorkbook()
-      if (!workbook) return null
-      const injector = (
-        runtime.univer as unknown as { __getInjector(): InjectorLike }
-      ).__getInjector()
-      const render = injector
-        .get<{ getRenderById(id: string): RenderUnitLike | null }>(IRenderManagerService)
-        .getRenderById(workbook.getId())
-      if (!render) return null
-      skeletonManager = render.with<SkeletonManagerLike>(SheetSkeletonManagerService)
-      return skeletonManager
-    } catch {
-      return null
-    }
+    skeletonManager ??= resolveSkeletonManager(runtime)
+    return skeletonManager
   }
 
   const growIfNearEdge = (startColumn: number, startRow: number): void => {
@@ -160,28 +146,7 @@ export function installGridGrowth(runtime: UniverRuntime): () => void {
       rowCount: worksheet.getMaxRows(),
     })
     if (!growth) return
-    // Dispatch the mutations directly. The facade's setColumnCount/setRowCount
-    // run SetWorksheetColumnCountCommand / SetWorksheetRowCountCommand, and both
-    // handlers call undoRedoService.pushUndoRedo, so every lookahead step would
-    // otherwise leave an undo step behind. The mutation handlers call
-    // worksheet.setColumnCount / setRowCount and stop there, so the grid grows
-    // with the undo stack untouched.
-    const unitId = worksheet.getSheet().getUnitId()
-    const subUnitId = worksheet.getSheetId()
-    if (growth.columnCount !== worksheet.getMaxColumns()) {
-      runtime.univerAPI.syncExecuteCommand('sheet.mutation.set-worksheet-column-count', {
-        unitId,
-        subUnitId,
-        columnCount: growth.columnCount,
-      })
-    }
-    if (growth.rowCount !== worksheet.getMaxRows()) {
-      runtime.univerAPI.syncExecuteCommand('sheet.mutation.set-worksheet-row-count', {
-        unitId,
-        subUnitId,
-        rowCount: growth.rowCount,
-      })
-    }
+    setGridSize(runtime, worksheet, growth)
     // the skeleton caches the row/column sizes it was built with
     currentSkeletonManager()?.reCalculate()
   }
@@ -244,4 +209,73 @@ export function installGridGrowth(runtime: UniverRuntime): () => void {
     window.clearInterval(timer)
     onCommand?.dispose?.()
   }
+}
+
+function resolveSkeletonManager(runtime: UniverRuntime): SkeletonManagerLike | null {
+  try {
+    const workbook = runtime.univerAPI.getActiveWorkbook()
+    if (!workbook) return null
+    const injector = (
+      runtime.univer as unknown as { __getInjector(): InjectorLike }
+    ).__getInjector()
+    const render = injector
+      .get<{ getRenderById(id: string): RenderUnitLike | null }>(IRenderManagerService)
+      .getRenderById(workbook.getId())
+    if (!render) return null
+    return render.with<SkeletonManagerLike>(SheetSkeletonManagerService)
+  } catch {
+    return null
+  }
+}
+
+/// Dispatches the size mutations directly. The facade's setColumnCount /
+/// setRowCount run SetWorksheetColumnCountCommand / SetWorksheetRowCountCommand,
+/// and both handlers call undoRedoService.pushUndoRedo, so every growth step
+/// would otherwise leave an undo step behind. The mutation handlers call
+/// worksheet.setColumnCount / setRowCount and stop there, so the grid grows with
+/// the undo stack untouched (and, like any growth here, with no journal entry).
+function setGridSize(runtime: UniverRuntime, worksheet: UniverWorksheet, size: GridGrowth): void {
+  const unitId = worksheet.getSheet().getUnitId()
+  const subUnitId = worksheet.getSheetId()
+  if (size.columnCount !== worksheet.getMaxColumns()) {
+    runtime.univerAPI.syncExecuteCommand('sheet.mutation.set-worksheet-column-count', {
+      unitId,
+      subUnitId,
+      columnCount: size.columnCount,
+    })
+  }
+  if (size.rowCount !== worksheet.getMaxRows()) {
+    runtime.univerAPI.syncExecuteCommand('sheet.mutation.set-worksheet-row-count', {
+      unitId,
+      subUnitId,
+      rowCount: size.rowCount,
+    })
+  }
+}
+
+/**
+ * Grows `worksheet`'s grid so cells up to (lastRow, lastColumn), 0-based, exist
+ * before something writes there. Excel's grid is always 1048576 x 16384, so a
+ * write that fits the file format must not fail because Univer created the
+ * sheet smaller — a PivotTable placed on a new worksheet (1000 x 20 by default)
+ * can be taller or wider than that. A view-only change, like scroll growth.
+ * Returns false when the cells lie outside the .xlsx grid.
+ */
+export function ensureGridCovers(
+  runtime: UniverRuntime,
+  worksheet: UniverWorksheet,
+  lastRow: number,
+  lastColumn: number,
+): boolean {
+  if (lastRow > LAST_ROW_INDEX || lastColumn > LAST_COLUMN_INDEX) return false
+  const size = {
+    rowCount: Math.max(worksheet.getMaxRows(), lastRow + 1),
+    columnCount: Math.max(worksheet.getMaxColumns(), lastColumn + 1),
+  }
+  if (size.rowCount === worksheet.getMaxRows() && size.columnCount === worksheet.getMaxColumns()) {
+    return true
+  }
+  setGridSize(runtime, worksheet, size)
+  resolveSkeletonManager(runtime)?.reCalculate()
+  return true
 }

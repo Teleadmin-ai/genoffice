@@ -190,6 +190,9 @@ export const ko = {
   dlgPivotAddCalc: '+ 계산 필드 추가',
   dlgPivotTargetCell: '대상 시작 셀',
   dlgPivotTargetPlaceholder: '예: F1',
+  dlgPivotPlacement: '피벗 테이블 위치',
+  dlgPivotNewSheet: '새 워크시트',
+  dlgPivotExistingSheet: '기존 워크시트',
   dlgPivotTargetLocked: '피벗 테이블을 편집할 때 출력 범위의 왼쪽 위 셀은 유지됩니다',
   dlgPivotNote:
     '피벗 테이블은 실제 OOXML PivotTable로 생성되며, 저장 후 Excel/WPS에서 바로 인식하고 새로 고칠 수 있습니다.',

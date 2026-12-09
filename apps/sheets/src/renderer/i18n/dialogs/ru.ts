@@ -193,6 +193,9 @@ export const ru = {
   dlgPivotAddCalc: '+ Добавить вычисляемое поле',
   dlgPivotTargetCell: 'Начальная ячейка назначения',
   dlgPivotTargetPlaceholder: 'напр. F1',
+  dlgPivotPlacement: 'Размещение сводной таблицы',
+  dlgPivotNewSheet: 'На новый лист',
+  dlgPivotExistingSheet: 'На существующий лист',
   dlgPivotTargetLocked: 'При редактировании левая верхняя ячейка области вывода не меняется',
   dlgPivotNote:
     'Создаёт настоящую сводную таблицу OOXML, которую Excel/WPS распознаёт и может обновлять после сохранения.',

@@ -192,6 +192,9 @@ export const hu = {
   dlgPivotAddCalc: '+ Számított mező hozzáadása',
   dlgPivotTargetCell: 'Célcella',
   dlgPivotTargetPlaceholder: 'pl. F1',
+  dlgPivotPlacement: 'A kimutatás helye',
+  dlgPivotNewSheet: 'Új munkalap',
+  dlgPivotExistingSheet: 'Meglévő munkalap',
   dlgPivotTargetLocked: 'Szerkesztéskor a kimeneti tartomány megtartja a bal felső celláját',
   dlgPivotNote:
     'Valódi OOXML-kimutatást hoz létre, amelyet az Excel/WPS felismer, és a mentés után frissíteni tud.',

@@ -586,7 +586,20 @@ export async function handleSave(
   // the exception and keep the explicit error.
   const sheetStructureOps = sheetOps.filter((op) => op.kind !== 'set-sheet-tab-color')
   const hasShifts = structuralOps.length > 0 || sheetStructureOps.length > 0
-  const heldPivots = hasShifts ? pivotAdditions : []
+  // The gateway saves a new pivot together with sheet management (it may sit
+  // on a sheet this save adds, Excel's "New Worksheet" placement) but not with
+  // row/column shifts on its host or source sheet. Only those pivots wait for
+  // phase two — and all of them while slicers are held, since a held slicer
+  // may address a pivot of this session by name.
+  const shiftedSheetIds = new Set(structuralOps.map((op) => op.sheetId))
+  const heldPivots = !hasShifts
+    ? []
+    : slicerState !== null
+      ? pivotAdditions
+      : pivotAdditions.filter(
+          (pivot) => shiftedSheetIds.has(pivot.sheetId) || shiftedSheetIds.has(pivot.sourceSheetId),
+        )
+  const phaseOnePivots = pivotAdditions.filter((pivot) => !heldPivots.includes(pivot))
   const heldTables = structuralOps.length > 0 ? tableAdditions : []
   // Only resizes pin coordinates; renames and style flags ride phase one.
   const heldTableEdits =
@@ -823,7 +836,7 @@ export async function handleSave(
       cellImageAdditions,
       tableAdditions: splitSave && heldTables.length > 0 ? [] : tableAdditions,
       tableEdits: phaseOneTableEdits,
-      pivotAdditions: splitSave && heldPivots.length > 0 ? [] : pivotAdditions,
+      pivotAdditions: phaseOnePivots,
       sheetOps,
       sheetOrder,
       filterStates,
@@ -1007,7 +1020,6 @@ const SAVE_ERROR_PATTERNS = [
   ['Multi-select list rules', 'appSaveErrMultiSelectList'],
   ['extended conditional formatting (x14)', 'appSaveErrX14Cf'],
   ['data-bar extension format (x14)', 'appSaveErrX14Cf'],
-  ['A new pivot cannot be saved together with sheet management', 'appSaveErrPivotWithSheetOps'],
   ['A new pivot cannot be saved together with row/column', 'appSaveErrPivotWithRowCol'],
   ['A new table cannot be saved together with row/column', 'appSaveErrTableWithRowCol'],
   ['Defined-name edits cannot be saved together', 'appSaveErrNamesWithStructural'],

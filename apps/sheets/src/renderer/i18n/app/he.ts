@@ -365,7 +365,6 @@ export const he = {
   appTableSelectRange: 'בחר תחילה את טווח הנתונים — כותרות בשורה הראשונה.',
   appTableCreated: 'הטבלה נוצרה — שמור עם ⌘S.',
   appTableCreateFailed: 'לא ניתן ליצור את הטבלה.',
-  appPivotOnAddedSheet: 'טבלאות ציר בגיליונות שנוספו בהפעלה זו אינן נתמכות עדיין — שמור תחילה.',
   appPivotSourceNeedsRows: 'מקור טבלת הציר דורש שורת כותרות ושורות נתונים.',
   appPivotSourceRowLimit: 'מקור טבלת הציר מוגבל ל-10,000 שורות נתונים.',
   appPivotSourceColLimit: 'מקור טבלת הציר מוגבל ל-200 עמודות.',
@@ -542,8 +541,6 @@ export const he = {
   appSaveErrMultiSelectList:
     'לא ניתן לשמור אימות רשימה מרובת בחירה בקובץ xlsx — מחקו את הכלל לפני השמירה.',
   appSaveErrX14Cf: 'בטווח זה יש עיצוב מותנה מורחב (x14) ולא ניתן לשנותו בשלב זה.',
-  appSaveErrPivotWithSheetOps:
-    'לא ניתן לשמור טבלת ציר חדשה יחד עם שינויי ניהול גיליונות — שמרו קודם את טבלת הציר.',
   appSaveErrPivotWithRowCol:
     'לא ניתן לשמור טבלת ציר חדשה יחד עם שינויי שורות/עמודות בגיליון שלה — שמרו קודם את טבלת הציר.',
   appSaveErrTableWithRowCol:

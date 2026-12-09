@@ -7,7 +7,12 @@ import {
   type PivotActionContext,
 } from '../src/renderer/pivot-actions'
 import { applyAiPivotAdd } from '../src/renderer/workbook-ops'
-import { createEditJournal } from '../src/renderer/edit-journal'
+import {
+  createEditJournal,
+  isSheetRemoved,
+  recordSheetInsert,
+  recordSheetRemove,
+} from '../src/renderer/edit-journal'
 import type { LazyWorkbookState } from '../src/renderer/univer-state'
 
 vi.mock('../src/renderer/workbook-ops', async (importOriginal) => ({
@@ -71,16 +76,50 @@ function fixture(
   let selection = getRange(1, 1)
   const worksheet = {
     getSheetId: () => 's1',
+    getSheetName: () => 'Data',
     getRange,
     getLastRow: () => cells.length - 1,
     getLastColumn: () => Math.max(...cells.map((r) => r.length)) - 1,
+    activate: () => {},
   }
-  const workbook = { getActiveSheet: () => worksheet, getActiveRange: () => selection }
+  type Sheet = typeof worksheet
+  const sheets: Sheet[] = [worksheet]
+  let active: Sheet = worksheet
   const state = {
     flags: { preloadComplete: true },
     file: { sheets: [{ id: 's1', tables: [] }] },
     editJournal: createEditJournal(),
   } as unknown as LazyWorkbookState
+  // Univer's insert-sheet fires the mutation App journals (recordSheetInsert);
+  // a structure-locked workbook cancels the command without inserting.
+  const workbook = {
+    getActiveSheet: () => active,
+    getActiveRange: () => selection,
+    getSheets: () => [...sheets],
+    insertSheet: (name: string, options: { index: number }) => {
+      if (state.file.workbookProtection?.lockStructure !== true) {
+        const id = `s${sheets.length + 1}`
+        const added: Sheet = {
+          ...worksheet,
+          getSheetId: () => id,
+          getSheetName: () => name,
+          getRange: (..._args: unknown[]) => getRange(0, 0),
+        }
+        sheets.splice(options.index, 0, added)
+        recordSheetInsert(state.editJournal, id, name)
+      }
+      active = sheets[options.index]!
+      return active
+    },
+    deleteSheet: (id: string) => {
+      sheets.splice(
+        sheets.findIndex((sheet) => sheet.getSheetId() === id),
+        1,
+      )
+      recordSheetRemove(state.editJournal, id)
+      return true
+    },
+  }
   const ctx = {
     univerRef: { current: { univerAPI: { getActiveWorkbook: () => workbook } } },
     lazyWorkbookRef: { current: state },
@@ -91,6 +130,7 @@ function fixture(
     ctx,
     state,
     reads,
+    sheets,
     select: (ref: string) => {
       selection = getRange(ref)
     },
@@ -253,7 +293,10 @@ describe('pivot source selection', () => {
   it('creates from the resolved source with the default placement (text on Rows, first number on Values)', () => {
     const f = fixture()
     expect(
-      handleCreatePivot(f.ctx, { sourceRange: getSourceRange(f.ctx), targetCell: 'E1' }),
+      handleCreatePivot(f.ctx, {
+        sourceRange: getSourceRange(f.ctx),
+        placement: { kind: 'existing-sheet', targetCell: 'E1' },
+      }),
     ).toBeNull()
     expect(applyAiPivotAdd).toHaveBeenLastCalledWith(
       f.ctx.univerRef.current,
@@ -265,5 +308,58 @@ describe('pivot source selection', () => {
         values: [{ field: 'Revenue', agg: 'sum' }],
       }),
     )
+  })
+
+  it('builds the report on a new worksheet left of the data, at A3 (Excel default)', () => {
+    const f = fixture()
+    expect(
+      handleCreatePivot(f.ctx, {
+        sourceRange: getSourceRange(f.ctx),
+        placement: { kind: 'new-sheet' },
+      }),
+    ).toBeNull()
+    expect(f.sheets.map((sheet) => sheet.getSheetName())).toEqual(['Sheet1', 'Data'])
+    expect(f.state.editJournal.sheets.added.get('s2')).toEqual({ name: 'Sheet1' })
+    expect(applyAiPivotAdd).toHaveBeenLastCalledWith(
+      f.ctx.univerRef.current,
+      f.state,
+      expect.objectContaining({
+        sheetId: 's1',
+        targetSheetId: 's2',
+        sourceRange: 'A1:C3',
+        targetCell: 'A3',
+      }),
+    )
+    expect(f.ctx.setMessage).toHaveBeenLastCalledWith(expect.stringContaining('Sheet1!A3'))
+  })
+
+  it('takes the new worksheet back out when the report cannot be built', () => {
+    const f = fixture()
+    vi.mocked(applyAiPivotAdd).mockImplementationOnce(() => {
+      throw new Error('too many items')
+    })
+    expect(
+      handleCreatePivot(f.ctx, {
+        sourceRange: getSourceRange(f.ctx),
+        placement: { kind: 'new-sheet' },
+      }),
+    ).toBe('too many items')
+    expect(f.sheets.map((sheet) => sheet.getSheetId())).toEqual(['s1'])
+    expect(isSheetRemoved(f.state.editJournal, 's2')).toBe(true)
+  })
+
+  it('refuses a new worksheet while the workbook structure is protected', () => {
+    const f = fixture()
+    ;(f.state.file as { workbookProtection?: { lockStructure: boolean } }).workbookProtection = {
+      lockStructure: true,
+    }
+    vi.mocked(applyAiPivotAdd).mockClear()
+    const failure = handleCreatePivot(f.ctx, {
+      sourceRange: getSourceRange(f.ctx),
+      placement: { kind: 'new-sheet' },
+    })
+    expect(failure).not.toBeNull()
+    expect(f.sheets).toHaveLength(1)
+    expect(applyAiPivotAdd).not.toHaveBeenCalled()
   })
 })

@@ -189,6 +189,9 @@ export const th = {
   dlgPivotAddCalc: '+ เพิ่มฟิลด์จากการคำนวณ',
   dlgPivotTargetCell: 'เซลล์เริ่มต้นปลายทาง',
   dlgPivotTargetPlaceholder: 'เช่น F1',
+  dlgPivotPlacement: 'ตำแหน่ง PivotTable',
+  dlgPivotNewSheet: 'เวิร์กชีตใหม่',
+  dlgPivotExistingSheet: 'เวิร์กชีตที่มีอยู่',
   dlgPivotTargetLocked: 'ขณะแก้ไข เซลล์บนซ้ายของพื้นที่ผลลัพธ์จะไม่เปลี่ยน',
   dlgPivotNote:
     'สร้างเป็น OOXML PivotTable ของจริง หลังบันทึกแล้ว Excel/WPS สามารถจดจำและรีเฟรชได้ทันที',

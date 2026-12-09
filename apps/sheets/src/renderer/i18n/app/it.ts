@@ -428,8 +428,6 @@ export const it = {
   appTableSelectRange: "Seleziona prima l'intervallo di dati — intestazioni nella prima riga.",
   appTableCreated: 'Tabella creata — salva con ⌘S.',
   appTableCreateFailed: 'Impossibile creare la tabella.',
-  appPivotOnAddedSheet:
-    'Le tabelle pivot su fogli aggiunti in questa sessione non sono ancora supportate — salva prima.',
   appPivotSourceNeedsRows:
     "L'origine della tabella pivot richiede una riga di intestazione più righe di dati.",
   appPivotSourceRowLimit: "L'origine della tabella pivot è limitata a 10.000 righe di dati.",
@@ -626,8 +624,6 @@ export const it = {
     'La convalida con elenco a selezione multipla non può essere salvata in xlsx — elimina la regola prima di salvare.',
   appSaveErrX14Cf:
     'Questo intervallo ha una formattazione condizionale estesa (x14) e per ora non può essere modificato.',
-  appSaveErrPivotWithSheetOps:
-    'Una tabella pivot appena creata non può essere salvata insieme a modifiche di gestione dei fogli — salva prima la tabella pivot.',
   appSaveErrPivotWithRowCol:
     'Una tabella pivot appena creata non può essere salvata insieme a modifiche di righe/colonne del suo foglio — salva prima la tabella pivot.',
   appSaveErrTableWithRowCol:

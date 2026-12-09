@@ -23,7 +23,6 @@ import {
   IUniverInstanceService,
   RANGE_TYPE,
   Rectangle,
-  getReverseDirection,
 } from '@univerjs/core'
 import type { ICellData, ICommand, IRange, Worksheet } from '@univerjs/core'
 import { IShortcutService, KeyCode, MetaKeys } from '@univerjs/ui'
@@ -37,7 +36,6 @@ import {
   getCellAtRowCol,
   getSheetCommandTarget,
 } from '@univerjs/sheets'
-import type { ISelectionWithStyle } from '@univerjs/sheets'
 import { whenSheetEditorFocused } from '@univerjs/sheets-ui'
 import type { UniverRuntime } from './univer-state'
 
@@ -274,89 +272,89 @@ function getStartRange(
   return ret
 }
 
-function expandToNextGapRange(
-  startRange: IRange,
+/**
+ * Excel's Ctrl+Shift+Arrow: "extend the selection to the last nonblank cell
+ * in the same column or row as the active cell". The selection is the range
+ * between the active cell, which never moves, and an end cell: the corner of
+ * the selection opposite the active cell. The end cell takes a Ctrl+Arrow
+ * jump along the active cell's column (vertical keys) or row (horizontal
+ * keys), and the new selection spans from the active cell to it, keeping the
+ * other axis as it was.
+ *
+ * The previous port of Univer's expand/shrink differed from Excel in two
+ * ways: it tested every column of a multi-column selection for content (so a
+ * jump could stop at the first row where *any* column changed, short of
+ * where the active column's data ends), and a jump that crossed the active
+ * cell was clamped to the active cell alone instead of extending past it
+ * (Ctrl+Shift+Down then Ctrl+Shift+Up from mid-column selected only the
+ * starting cell rather than the block above it).
+ *
+ * Returns null when the end cell cannot move (sheet edge).
+ */
+function excelExpandRange(
+  range: IRange,
+  active: IRange,
   direction: Direction,
   worksheet: Worksheet,
-): IRange {
-  const next = findNextGapRange(startRange, direction, worksheet)
-  return alignToMergedCellsBorders(Rectangle.union(next, startRange), worksheet, true)
-}
-
-function shrinkToNextGapRange(
-  startRange: IRange,
-  anchorRange: IRange,
-  direction: Direction,
-  worksheet: Worksheet,
-): IRange {
-  const nextGap = findNextGapRange(
-    getEdgeOfRange(startRange, getReverseDirection(direction), worksheet),
-    direction,
+): IRange | null {
+  // `active` is the active cell's own box (a merged cell spans several rows
+  // or columns); the end edge is the side of the selection away from it. A
+  // selection no taller (wider) than the active cell moves from its edge in
+  // the key's direction.
+  if (direction === Direction.UP || direction === Direction.DOWN) {
+    const endRow =
+      active.startRow === range.startRow && active.endRow === range.endRow
+        ? direction === Direction.UP
+          ? range.startRow
+          : range.endRow
+        : active.startRow === range.startRow
+          ? range.endRow
+          : range.startRow
+    const cell = {
+      startRow: endRow,
+      endRow,
+      startColumn: active.startColumn,
+      endColumn: active.startColumn,
+    }
+    const next = findNextGapRange(cell, direction, worksheet)
+    const target = direction === Direction.UP ? next.startRow : next.endRow
+    if (target === endRow) return null
+    return alignToMergedCellsBorders(
+      {
+        ...range,
+        startRow: Math.min(active.startRow, target),
+        endRow: Math.max(active.endRow, target),
+      },
+      worksheet,
+      true,
+    )
+  }
+  const endColumn =
+    active.startColumn === range.startColumn && active.endColumn === range.endColumn
+      ? direction === Direction.LEFT
+        ? range.startColumn
+        : range.endColumn
+      : active.startColumn === range.startColumn
+        ? range.endColumn
+        : range.startColumn
+  const cell = {
+    startRow: active.startRow,
+    endRow: active.startRow,
+    startColumn: endColumn,
+    endColumn,
+  }
+  const next = findNextGapRange(cell, direction, worksheet)
+  const target = direction === Direction.LEFT ? next.startColumn : next.endColumn
+  if (target === endColumn) return null
+  return alignToMergedCellsBorders(
+    {
+      ...range,
+      startColumn: Math.min(active.startColumn, target),
+      endColumn: Math.max(active.endColumn, target),
+    },
     worksheet,
+    true,
   )
-  if (direction === Direction.UP && nextGap.startRow <= startRange.startRow) {
-    return alignToMergedCellsBorders(
-      { ...anchorRange, startColumn: startRange.startColumn, endColumn: startRange.endColumn },
-      worksheet,
-      true,
-    )
-  }
-  if (direction === Direction.DOWN && nextGap.endRow >= startRange.endRow) {
-    return alignToMergedCellsBorders(
-      { ...anchorRange, startColumn: startRange.startColumn, endColumn: startRange.endColumn },
-      worksheet,
-      true,
-    )
-  }
-  if (direction === Direction.LEFT && nextGap.startColumn <= startRange.startColumn) {
-    return alignToMergedCellsBorders(
-      { ...anchorRange, startRow: startRange.startRow, endRow: startRange.endRow },
-      worksheet,
-      true,
-    )
-  }
-  if (direction === Direction.RIGHT && nextGap.endColumn >= startRange.endColumn) {
-    return alignToMergedCellsBorders(
-      { ...anchorRange, startRow: startRange.startRow, endRow: startRange.endRow },
-      worksheet,
-      true,
-    )
-  }
-  return Rectangle.union(Rectangle.clone(anchorRange), nextGap)
-}
-
-function checkIfShrink(
-  selection: ISelectionWithStyle,
-  direction: Direction,
-  worksheet: Worksheet,
-): boolean {
-  const { primary, range } = selection
-  const startRange = Rectangle.clone(range)
-  switch (direction) {
-    case Direction.UP:
-    case Direction.DOWN:
-      startRange.startRow = primary?.startRow ?? range.startRow
-      startRange.endRow = primary?.endRow ?? range.startRow
-      break
-    case Direction.LEFT:
-    case Direction.RIGHT:
-      startRange.startColumn = primary?.startColumn ?? range.startColumn
-      startRange.endColumn = primary?.endColumn ?? range.startColumn
-      break
-  }
-  const anchorRange = getEdgeOfRange(startRange, direction, worksheet)
-  switch (direction) {
-    case Direction.DOWN:
-      return range.startRow < anchorRange.startRow
-    case Direction.UP:
-      return range.endRow > anchorRange.endRow
-    case Direction.LEFT:
-      return anchorRange.endColumn < range.endColumn
-    case Direction.RIGHT:
-      return anchorRange.startColumn > range.startColumn
-    default:
-      return false
-  }
 }
 
 /**
@@ -447,14 +445,23 @@ export function registerExcelJumpNav(runtime: UniverRuntime): void {
       if (!selection) return false
       const { direction } = params
       const { range: startRange, primary } = selection
-      const destRange = !checkIfShrink(selection, direction, worksheet)
-        ? expandToNextGapRange(startRange, direction, worksheet)
-        : shrinkToNextGapRange(
-            startRange,
-            { ...Rectangle.clone(primary as IRange), rangeType: RANGE_TYPE.NORMAL },
-            direction,
-            worksheet,
-          )
+      // Without a primary (cannot happen from the grid) the top-left cell
+      // stands in for the active cell.
+      const active: IRange = primary
+        ? {
+            startRow: primary.startRow,
+            endRow: primary.endRow,
+            startColumn: primary.startColumn,
+            endColumn: primary.endColumn,
+          }
+        : {
+            startRow: startRange.startRow,
+            endRow: startRange.startRow,
+            startColumn: startRange.startColumn,
+            endColumn: startRange.startColumn,
+          }
+      const destRange = excelExpandRange(startRange, active, direction, worksheet)
+      if (!destRange) return false
       if (selection.range.rangeType !== undefined) destRange.rangeType = selection.range.rangeType
       if (Rectangle.equals(destRange, startRange)) return false
       const commandService = accessor.get(ICommandService)
@@ -525,6 +532,7 @@ export function registerExcelJumpNav(runtime: UniverRuntime): void {
 /** exported for tests */
 export const _internals = {
   excelCellHasValue,
+  excelExpandRange,
   findNextGapRange,
   getExpandFocusCell,
   MOVE_JUMP_COMMAND_ID,

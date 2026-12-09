@@ -196,6 +196,9 @@ export const fr = {
   dlgPivotAddCalc: '+ Ajouter un champ calculé',
   dlgPivotTargetCell: 'Cellule de destination',
   dlgPivotTargetPlaceholder: 'p. ex. F1',
+  dlgPivotPlacement: 'Emplacement du tableau croisé dynamique',
+  dlgPivotNewSheet: 'Nouvelle feuille de calcul',
+  dlgPivotExistingSheet: 'Feuille de calcul existante',
   dlgPivotTargetLocked:
     'La cellule supérieure gauche de la zone de sortie ne change pas pendant la modification',
   dlgPivotNote:

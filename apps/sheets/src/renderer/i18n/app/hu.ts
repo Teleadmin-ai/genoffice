@@ -408,8 +408,6 @@ export const hu = {
   appTableSelectRange: 'Először jelöld ki az adattartományt — az első sora lesz a fejlécsor.',
   appTableCreated: 'Táblázat létrehozva — ments ⌘S-sel.',
   appTableCreateFailed: 'Nem sikerült létrehozni a táblázatot.',
-  appPivotOnAddedSheet:
-    'A munkamenetben hozzáadott munkalapokon lévő kimutatások még nem támogatottak — először ments.',
   appPivotSourceNeedsRows: 'A kimutatás forrásához fejlécsor és adatsorok szükségesek.',
   appPivotSourceRowLimit: 'A kimutatás forrása legfeljebb 10 000 adatsort tartalmazhat.',
   appPivotSourceColLimit: 'A kimutatás forrása legfeljebb 200 oszlopot tartalmazhat.',
@@ -609,8 +607,6 @@ export const hu = {
     'A többszörös kijelölést engedő lista adatérvényesítése nem menthető xlsx-formátumba — töröld a szabályt mentés előtt.',
   appSaveErrX14Cf:
     'Ez a tartomány kiterjesztett (x14) feltételes formázást tartalmaz, és egyelőre nem módosítható.',
-  appSaveErrPivotWithSheetOps:
-    'Az újonnan létrehozott kimutatás nem menthető a munkalapkezelési módosításokkal együtt — először mentsd a kimutatást.',
   appSaveErrPivotWithRowCol:
     'Az újonnan létrehozott kimutatás nem menthető a munkalapján végzett sor-/oszlopmódosításokkal együtt — először mentsd a kimutatást.',
   appSaveErrTableWithRowCol:

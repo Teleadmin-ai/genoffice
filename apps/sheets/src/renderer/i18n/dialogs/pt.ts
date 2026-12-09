@@ -194,6 +194,9 @@ export const pt = {
   dlgPivotAddCalc: '+ Adicionar campo calculado',
   dlgPivotTargetCell: 'Célula de destino',
   dlgPivotTargetPlaceholder: 'ex.: F1',
+  dlgPivotPlacement: 'Local da Tabela Dinâmica',
+  dlgPivotNewSheet: 'Nova Planilha',
+  dlgPivotExistingSheet: 'Planilha Existente',
   dlgPivotTargetLocked: 'O intervalo de saída mantém sua célula superior esquerda ao editar',
   dlgPivotNote:
     'Cria uma Tabela Dinâmica OOXML real que o Excel/WPS pode reconhecer e atualizar após salvar.',

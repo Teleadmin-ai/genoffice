@@ -191,6 +191,9 @@ export const tr = {
   dlgPivotAddCalc: '+ Hesaplanmış alan ekle',
   dlgPivotTargetCell: 'Hedef hücre',
   dlgPivotTargetPlaceholder: 'örn. F1',
+  dlgPivotPlacement: 'PivotTable konumu',
+  dlgPivotNewSheet: 'Yeni Çalışma Sayfası',
+  dlgPivotExistingSheet: 'Var Olan Çalışma Sayfası',
   dlgPivotTargetLocked: 'Düzenlerken çıkış aralığı sol üst hücresini korur',
   dlgPivotNote:
     'Excel/WPS’nin kaydettikten sonra tanıyıp yenileyebileceği gerçek bir OOXML PivotTable oluşturur.',

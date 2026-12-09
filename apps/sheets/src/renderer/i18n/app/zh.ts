@@ -356,7 +356,6 @@ export const zh = {
   appTableCreated: '表格已创建——⌘S 保存。',
   appTableCreateFailed: '无法创建表格。',
   // Pivot-creation validation
-  appPivotOnAddedSheet: '暂不支持在本次会话新建的工作表上创建透视表——请先保存。',
   appPivotSourceNeedsRows: '透视表源数据需要一行表头加数据行。',
   appPivotSourceRowLimit: '透视表源数据最多 10,000 行。',
   appPivotSourceColLimit: '透视表源数据最多 200 列。',
@@ -530,7 +529,6 @@ export const zh = {
   appCfRuleUnsaveable: '这种条件格式规则无法保存到 xlsx——请换用其他规则类型。',
   appSaveErrMultiSelectList: '多选列表验证无法保存到 xlsx——请先删除该规则再保存。',
   appSaveErrX14Cf: '该区域带有扩展(x14)条件格式，暂时无法修改。',
-  appSaveErrPivotWithSheetOps: '新建的透视表不能和工作表管理改动一起保存——请先保存透视表。',
   appSaveErrPivotWithRowCol: '新建的透视表不能和所在工作表的行列改动一起保存——请先保存透视表。',
   appSaveErrTableWithRowCol: '新建的表格不能和所在工作表的行列改动一起保存——请先保存表格。',
   appSaveErrNamesWithStructural: '定义名称的改动不能和行列/工作表结构改动一起保存——请分两次保存。',

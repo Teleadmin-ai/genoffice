@@ -424,8 +424,6 @@ export const nl = {
   appTableSelectRange: 'Selecteer eerst het gegevensbereik — veldnamen in de eerste rij.',
   appTableCreated: 'Tabel gemaakt — sla op met ⌘S.',
   appTableCreateFailed: 'Kan de tabel niet maken.',
-  appPivotOnAddedSheet:
-    'Draaitabellen op werkbladen die in deze sessie zijn toegevoegd, worden nog niet ondersteund — sla eerst op.',
   appPivotSourceNeedsRows:
     'De bron van de draaitabel heeft een veldnamenrij plus gegevensrijen nodig.',
   appPivotSourceRowLimit: 'De bron van de draaitabel is beperkt tot 10.000 gegevensrijen.',
@@ -626,8 +624,6 @@ export const nl = {
     'Validatie met een meerkeuzelijst kan niet in xlsx worden opgeslagen — verwijder de regel voordat u opslaat.',
   appSaveErrX14Cf:
     'Dit bereik heeft uitgebreide (x14) voorwaardelijke opmaak en kan voorlopig niet worden gewijzigd.',
-  appSaveErrPivotWithSheetOps:
-    'Een nieuw gemaakte draaitabel kan niet samen met bladbeheerwijzigingen worden opgeslagen — sla eerst de draaitabel op.',
   appSaveErrPivotWithRowCol:
     'Een nieuw gemaakte draaitabel kan niet samen met rij-/kolomwijzigingen op het blad worden opgeslagen — sla eerst de draaitabel op.',
   appSaveErrTableWithRowCol:

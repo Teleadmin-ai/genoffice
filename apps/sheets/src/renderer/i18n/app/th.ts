@@ -380,7 +380,6 @@ export const th = {
   appTableSelectRange: 'เลือกช่วงข้อมูลก่อน — แถวแรกเป็นหัวเรื่อง',
   appTableCreated: 'สร้างตารางแล้ว — บันทึกด้วย ⌘S',
   appTableCreateFailed: 'สร้างตารางไม่ได้',
-  appPivotOnAddedSheet: 'ยังไม่รองรับการสร้าง PivotTable บนแผ่นงานที่เพิ่มในเซสชันนี้ — บันทึกก่อน',
   appPivotSourceNeedsRows: 'แหล่งข้อมูลของ PivotTable ต้องมีแถวหัวเรื่องและแถวข้อมูล',
   appPivotSourceRowLimit: 'แหล่งข้อมูลของ PivotTable จำกัดที่ 10,000 แถวข้อมูล',
   appPivotSourceColLimit: 'แหล่งข้อมูลของ PivotTable จำกัดที่ 200 คอลัมน์',
@@ -562,8 +561,6 @@ export const th = {
   appSaveErrMultiSelectList:
     'การตรวจสอบแบบรายการเลือกหลายรายการไม่สามารถบันทึกเป็น xlsx ได้ — โปรดลบกฎนั้นก่อนบันทึก',
   appSaveErrX14Cf: 'ช่วงนี้มีการจัดรูปแบบตามเงื่อนไขแบบขยาย (x14) จึงยังแก้ไขไม่ได้ในขณะนี้',
-  appSaveErrPivotWithSheetOps:
-    'PivotTable ที่สร้างใหม่ไม่สามารถบันทึกพร้อมการเปลี่ยนแปลงการจัดการชีตได้ — โปรดบันทึก PivotTable ก่อน',
   appSaveErrPivotWithRowCol:
     'PivotTable ที่สร้างใหม่ไม่สามารถบันทึกพร้อมการเปลี่ยนแปลงแถว/คอลัมน์ของชีตนั้นได้ — โปรดบันทึก PivotTable ก่อน',
   appSaveErrTableWithRowCol:

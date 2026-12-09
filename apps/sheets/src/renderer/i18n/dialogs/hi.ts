@@ -189,6 +189,9 @@ export const hi = {
   dlgPivotAddCalc: '+ परिकलित फ़ील्ड जोड़ें',
   dlgPivotTargetCell: 'लक्ष्य सेल',
   dlgPivotTargetPlaceholder: 'जैसे F1',
+  dlgPivotPlacement: 'PivotTable का स्थान',
+  dlgPivotNewSheet: 'नई वर्कशीट',
+  dlgPivotExistingSheet: 'मौजूदा वर्कशीट',
   dlgPivotTargetLocked: 'संपादन करते समय आउटपुट श्रेणी का ऊपरी-बायां सेल अपरिवर्तित रहता है',
   dlgPivotNote:
     'एक वास्तविक OOXML पिवट तालिका बनाता है जिसे सहेजने के बाद Excel/WPS पहचान और रीफ़्रेश कर सकते हैं।',

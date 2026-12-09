@@ -195,6 +195,9 @@ export const de = {
   dlgPivotAddCalc: '+ Berechnetes Feld hinzufügen',
   dlgPivotTargetCell: 'Zielzelle',
   dlgPivotTargetPlaceholder: 'z. B. F1',
+  dlgPivotPlacement: 'Ziel der PivotTable',
+  dlgPivotNewSheet: 'Neues Arbeitsblatt',
+  dlgPivotExistingSheet: 'Vorhandenes Arbeitsblatt',
   dlgPivotTargetLocked:
     'Die obere linke Zelle des Ausgabebereichs bleibt beim Bearbeiten unverändert',
   dlgPivotNote:

@@ -393,8 +393,6 @@ export const vi = {
   appTableSelectRange: 'Trước tiên hãy chọn vùng dữ liệu — hàng đầu tiên là tiêu đề.',
   appTableCreated: 'Đã tạo bảng — lưu bằng ⌘S.',
   appTableCreateFailed: 'Không thể tạo bảng.',
-  appPivotOnAddedSheet:
-    'Chưa hỗ trợ tạo PivotTable trên trang tính mới thêm trong phiên này — hãy lưu trước.',
   appPivotSourceNeedsRows: 'Nguồn PivotTable cần một hàng tiêu đề cùng các hàng dữ liệu.',
   appPivotSourceRowLimit: 'Nguồn PivotTable được giới hạn tối đa 10.000 hàng dữ liệu.',
   appPivotSourceColLimit: 'Nguồn PivotTable được giới hạn tối đa 200 cột.',
@@ -582,8 +580,6 @@ export const vi = {
   appSaveErrMultiSelectList:
     'Xác thực danh sách đa lựa chọn không thể lưu vào xlsx — hãy xóa quy tắc trước khi lưu.',
   appSaveErrX14Cf: 'Vùng này có định dạng có điều kiện mở rộng (x14) và chưa thể sửa đổi.',
-  appSaveErrPivotWithSheetOps:
-    'PivotTable mới tạo không thể lưu cùng lúc với các thay đổi quản lý trang tính — hãy lưu PivotTable trước.',
   appSaveErrPivotWithRowCol:
     'PivotTable mới tạo không thể lưu cùng lúc với các thay đổi hàng/cột trên trang tính của nó — hãy lưu PivotTable trước.',
   appSaveErrTableWithRowCol:

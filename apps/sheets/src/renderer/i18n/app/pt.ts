@@ -427,8 +427,6 @@ export const pt = {
   appTableSelectRange: 'Selecione primeiro o intervalo de dados — cabeçalhos na primeira linha.',
   appTableCreated: 'Tabela criada — salve com ⌘S.',
   appTableCreateFailed: 'Não foi possível criar a tabela.',
-  appPivotOnAddedSheet:
-    'Tabelas Dinâmicas em planilhas adicionadas nesta sessão ainda não são suportadas — salve primeiro.',
   appPivotSourceNeedsRows:
     'A origem da Tabela Dinâmica precisa de uma linha de cabeçalho e linhas de dados.',
   appPivotSourceRowLimit: 'A origem da Tabela Dinâmica é limitada a 10.000 linhas de dados.',
@@ -630,8 +628,6 @@ export const pt = {
     'A validação de lista de seleção múltipla não pode ser salva em xlsx — exclua a regra antes de salvar.',
   appSaveErrX14Cf:
     'Este intervalo tem formatação condicional estendida (x14) e por enquanto não pode ser modificado.',
-  appSaveErrPivotWithSheetOps:
-    'Uma Tabela Dinâmica recém-criada não pode ser salva junto com alterações de gerenciamento de planilhas — salve a Tabela Dinâmica primeiro.',
   appSaveErrPivotWithRowCol:
     'Uma Tabela Dinâmica recém-criada não pode ser salva junto com alterações de linhas/colunas na sua planilha — salve a Tabela Dinâmica primeiro.',
   appSaveErrTableWithRowCol:

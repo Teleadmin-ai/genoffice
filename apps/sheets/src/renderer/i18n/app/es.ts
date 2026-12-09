@@ -426,8 +426,6 @@ export const es = {
     'Seleccione primero el rango de datos — con los encabezados en su primera fila.',
   appTableCreated: 'Tabla creada — guarde con ⌘S.',
   appTableCreateFailed: 'No se puede crear la tabla.',
-  appPivotOnAddedSheet:
-    'Las tablas dinámicas en hojas agregadas en esta sesión aún no se admiten — guarde primero.',
   appPivotSourceNeedsRows:
     'El origen de la tabla dinámica necesita una fila de encabezado más filas de datos.',
   appPivotSourceRowLimit: 'El origen de la tabla dinámica está limitado a 10.000 filas de datos.',
@@ -632,8 +630,6 @@ export const es = {
     'La validación de lista de selección múltiple no se puede guardar en xlsx — elimine la regla antes de guardar.',
   appSaveErrX14Cf:
     'Este rango tiene formato condicional extendido (x14) y por ahora no se puede modificar.',
-  appSaveErrPivotWithSheetOps:
-    'Una tabla dinámica recién creada no se puede guardar junto con cambios de gestión de hojas — guarde primero la tabla dinámica.',
   appSaveErrPivotWithRowCol:
     'Una tabla dinámica recién creada no se puede guardar junto con cambios de filas/columnas en su hoja — guarde primero la tabla dinámica.',
   appSaveErrTableWithRowCol:

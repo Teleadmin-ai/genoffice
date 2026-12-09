@@ -190,6 +190,9 @@ export const ar = {
   dlgPivotAddCalc: '+ إضافة حقل محسوب',
   dlgPivotTargetCell: 'خلية البداية الوجهة',
   dlgPivotTargetPlaceholder: 'مثل F1',
+  dlgPivotPlacement: 'موقع PivotTable',
+  dlgPivotNewSheet: 'ورقة عمل جديدة',
+  dlgPivotExistingSheet: 'ورقة عمل موجودة',
   dlgPivotTargetLocked: 'تبقى الخلية العلوية اليسرى لمنطقة الإخراج ثابتة أثناء التحرير',
   dlgPivotNote:
     'ينشئ PivotTable حقيقيًا بتنسيق OOXML يمكن لـ Excel/WPS التعرف عليه وتحديثه بعد الحفظ.',

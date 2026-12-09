@@ -83,8 +83,13 @@ export interface PivotAddRowLine {
 export interface PivotAddition {
   /// Worksheet part that receives the pivot output.
   readonly worksheetPath: string
-  /// File name of the source sheet (worksheetSource@sheet).
+  /// Name of the source sheet in the saved workbook (worksheetSource@sheet).
   readonly sourceSheetName: string
+  /// Worksheet part holding the source rows. The planner passes it because
+  /// the source may be a sheet added (or renamed) by the same save, which
+  /// xl/workbook.xml does not list under sourceSheetName yet; without it the
+  /// part is looked up by sourceSheetName.
+  readonly sourceWorksheetPath?: string | undefined
   readonly sourceArea: PivotArea
   /// Baked output area, headers and grand totals included.
   readonly location: PivotArea
@@ -359,7 +364,8 @@ async function readSourceRows(
 ): Promise<SourceValue[][]> {
   let worksheetXml: string
   try {
-    const sourcePath = await resolveSourcePath(pkg, addition.sourceSheetName)
+    const sourcePath =
+      addition.sourceWorksheetPath ?? (await resolveSourcePath(pkg, addition.sourceSheetName))
     worksheetXml = await pkg.readText(sourcePath)
   } catch {
     // Source sheet not accessible (e.g. test fixture without the sheet) →

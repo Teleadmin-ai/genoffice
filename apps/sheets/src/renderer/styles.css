@@ -7269,16 +7269,21 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   flex-direction: column;
   gap: 4px;
 }
+/* minmax(0, …): a bare 1fr track never shrinks below its content's
+   min-content width, so one long caption (nowrap) widened the Columns/Values
+   track past the pane and the screen edge, taking the chip's menu arrow with
+   it. The tracks stay at half the pane; captions ellipsize instead. */
 .pivot-area-grid {
   display: grid;
   flex: 1;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 6px;
   min-height: 0;
 }
 .pivot-area {
   display: flex;
+  min-width: 0;
   min-height: 0;
   flex-direction: column;
   gap: 4px;
@@ -7301,7 +7306,9 @@ body > div:has([data-u-comp='find-replace-dialog']) {
 }
 .pivot-chip {
   display: flex;
+  flex: none;
   align-items: center;
+  min-width: 0;
   min-height: 22px;
   border: 1px solid var(--border-strong);
   border-radius: 3px;
@@ -7317,6 +7324,12 @@ body > div:has([data-u-comp='find-replace-dialog']) {
   min-width: 0;
   flex-direction: column;
   padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pivot-chip-label > span,
+.pivot-chip-label small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

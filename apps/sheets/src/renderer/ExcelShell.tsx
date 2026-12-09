@@ -389,6 +389,9 @@ interface ExcelShellProps {
   readonly onGetPivotFieldMembers: (fieldIndex: number) => string[]
   /// Identity of the pivot under the selection; the pane follows it like Excel.
   readonly pivotSelectionKey: string | null
+  /// Bumped each time a file pivot's definition finishes loading: the pane of
+  /// the pivot under the cursor can only open once its definition is in.
+  readonly pivotDefinitionsVersion: number
   readonly onRefreshPivot: () => string | null
   readonly onIsSelectionInPivot: () => boolean
   readonly onGetActiveCell: () => string
@@ -522,6 +525,7 @@ export function ExcelShell({
   onEditPivot,
   onGetPivotFieldMembers,
   pivotSelectionKey,
+  pivotDefinitionsVersion,
   onRefreshPivot,
   onIsSelectionInPivot,
   onGetActiveCell,
@@ -660,9 +664,13 @@ export function ExcelShell({
     // on the previous table; a missing seed leaves it closed.
     setPivotPane(null)
     if (dismissedPivotRef.current !== pivotSelectionKey) openPivotPane()
-    // Only the pivot identity drives this; the callbacks are App-scoped closures.
+    // The pivot identity drives this, and so does a definition arriving: a
+    // file pivot clicked before its definition loaded (the cursor often opens
+    // inside one) found no seed, and later clicks in the same pivot keep the
+    // same key, so without this the pane stayed shut until the cursor left
+    // the pivot and came back. The callbacks are App-scoped closures.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pivotSelectionKey])
+  }, [pivotSelectionKey, pivotDefinitionsVersion])
   /** null = closed; otherwise the catalog category to open on and the cell the formula lands in */
   const [insertFunction, setInsertFunction] = useState<{
     category: string
