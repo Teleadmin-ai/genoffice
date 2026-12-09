@@ -401,7 +401,6 @@ export const hi = {
   appTableSelectRange: 'पहले डेटा श्रेणी चुनें — पहली पंक्ति में शीर्ष।',
   appTableCreated: 'तालिका बनाई गई — ⌘S से सहेजें।',
   appTableCreateFailed: 'तालिका नहीं बनाई जा सकी।',
-  appPivotOnAddedSheet: 'इस सत्र में जोड़ी गई शीट पर पिवट टेबल अभी समर्थित नहीं हैं — पहले सहेजें।',
   appPivotSourceNeedsRows: 'पिवट स्रोत के लिए एक शीर्ष पंक्ति और डेटा पंक्तियाँ चाहिए।',
   appPivotSourceRowLimit: 'पिवट स्रोत 10,000 डेटा पंक्तियों तक सीमित है।',
   appPivotSourceColLimit: 'पिवट स्रोत 200 स्तंभों तक सीमित है।',
@@ -591,8 +590,6 @@ export const hi = {
   appSaveErrMultiSelectList:
     'बहु-चयन सूची सत्यापन xlsx में सहेजा नहीं जा सकता — सहेजने से पहले वह नियम हटाएँ।',
   appSaveErrX14Cf: 'इस श्रेणी में विस्तारित (x14) सशर्त स्वरूपण है, इसे अभी बदला नहीं जा सकता।',
-  appSaveErrPivotWithSheetOps:
-    'नई बनाई गई पिवट टेबल को शीट प्रबंधन बदलावों के साथ नहीं सहेजा जा सकता — पहले पिवट टेबल सहेजें।',
   appSaveErrPivotWithRowCol:
     'नई बनाई गई पिवट टेबल को उसकी शीट के पंक्ति/स्तंभ बदलावों के साथ नहीं सहेजा जा सकता — पहले पिवट टेबल सहेजें।',
   appSaveErrTableWithRowCol:

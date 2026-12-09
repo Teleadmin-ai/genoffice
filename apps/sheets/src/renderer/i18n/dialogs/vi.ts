@@ -190,6 +190,9 @@ export const vi = {
   dlgPivotAddCalc: '+ Thêm trường tính toán',
   dlgPivotTargetCell: 'Ô đích',
   dlgPivotTargetPlaceholder: 'Ví dụ: F1',
+  dlgPivotPlacement: 'Vị trí PivotTable',
+  dlgPivotNewSheet: 'Trang tính mới',
+  dlgPivotExistingSheet: 'Trang tính hiện có',
   dlgPivotTargetLocked: 'Vùng kết quả giữ nguyên ô trên cùng bên trái khi chỉnh sửa',
   dlgPivotNote:
     'Tạo một PivotTable OOXML chuẩn mà Excel/WPS có thể nhận diện và làm mới sau khi lưu.',

@@ -404,8 +404,6 @@ export const ko = {
   appTableCreated: '표를 만들었습니다 — ⌘S로 저장합니다.',
   appTableCreateFailed: '표를 만들 수 없습니다.',
   // Pivot-creation validation
-  appPivotOnAddedSheet:
-    '이번 세션에서 새로 만든 시트에는 아직 피벗 테이블을 만들 수 없습니다 — 먼저 저장하십시오.',
   appPivotSourceNeedsRows: '피벗 테이블 원본 데이터에는 머리글 행과 데이터 행이 필요합니다.',
   appPivotSourceRowLimit: '피벗 테이블 원본 데이터는 최대 10,000행입니다.',
   appPivotSourceColLimit: '피벗 테이블 원본 데이터는 최대 200개 열입니다.',
@@ -598,8 +596,6 @@ export const ko = {
   appSaveErrMultiSelectList:
     '다중 선택 목록 유효성 검사는 xlsx로 저장할 수 없습니다 — 저장하기 전에 해당 규칙을 삭제하십시오.',
   appSaveErrX14Cf: '이 영역에는 확장(x14) 조건부 서식이 있어 당분간 수정할 수 없습니다.',
-  appSaveErrPivotWithSheetOps:
-    '새로 만든 피벗 테이블은 시트 관리 변경과 함께 저장할 수 없습니다 — 먼저 피벗 테이블을 저장하십시오.',
   appSaveErrPivotWithRowCol:
     '새로 만든 피벗 테이블은 해당 시트의 행/열 변경과 함께 저장할 수 없습니다 — 먼저 피벗 테이블을 저장하십시오.',
   appSaveErrTableWithRowCol:

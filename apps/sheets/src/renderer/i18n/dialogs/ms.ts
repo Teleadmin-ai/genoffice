@@ -194,6 +194,9 @@ export const ms = {
   dlgPivotAddCalc: '+ Tambah medan terhitung',
   dlgPivotTargetCell: 'Sel destinasi',
   dlgPivotTargetPlaceholder: 'cth. F1',
+  dlgPivotPlacement: 'Lokasi PivotTable',
+  dlgPivotNewSheet: 'Lembaran Kerja Baharu',
+  dlgPivotExistingSheet: 'Lembaran Kerja Sedia Ada',
   dlgPivotTargetLocked: 'Semasa mengedit, julat output mengekalkan sel kiri atasnya',
   dlgPivotNote:
     'Mencipta Jadual Pangsi OOXML sebenar yang boleh dikenali dan disegarkan oleh Excel/WPS selepas disimpan.',

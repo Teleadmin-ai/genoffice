@@ -416,8 +416,6 @@ export const pl = {
   appTableSelectRange: 'Najpierw zaznacz zakres danych — nagłówki w pierwszym wierszu.',
   appTableCreated: 'Utworzono tabelę — zapisz za pomocą ⌘S.',
   appTableCreateFailed: 'Nie można utworzyć tabeli.',
-  appPivotOnAddedSheet:
-    'Tabele przestawne na arkuszach dodanych w tej sesji nie są jeszcze obsługiwane — najpierw zapisz.',
   appPivotSourceNeedsRows: 'Źródło tabeli przestawnej wymaga wiersza nagłówka i wierszy danych.',
   appPivotSourceRowLimit: 'Źródło tabeli przestawnej jest ograniczone do 10 000 wierszy danych.',
   appPivotSourceColLimit: 'Źródło tabeli przestawnej jest ograniczone do 200 kolumn.',
@@ -615,8 +613,6 @@ export const pl = {
     'Poprawności danych z listą wielokrotnego wyboru nie można zapisać w xlsx — usuń regułę przed zapisaniem.',
   appSaveErrX14Cf:
     'Ten zakres ma rozszerzone (x14) formatowanie warunkowe i na razie nie można go zmieniać.',
-  appSaveErrPivotWithSheetOps:
-    'Nowo utworzonej tabeli przestawnej nie można zapisać razem ze zmianami zarządzania arkuszami — najpierw zapisz tabelę przestawną.',
   appSaveErrPivotWithRowCol:
     'Nowo utworzonej tabeli przestawnej nie można zapisać razem ze zmianami wierszy/kolumn jej arkusza — najpierw zapisz tabelę przestawną.',
   appSaveErrTableWithRowCol:

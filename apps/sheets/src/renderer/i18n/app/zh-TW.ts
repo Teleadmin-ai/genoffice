@@ -350,7 +350,6 @@ export const zhTW = {
   appTableSelectRange: '請先選取資料範圍——首列為標題。',
   appTableCreated: '表格已建立——⌘S 儲存。',
   appTableCreateFailed: '無法建立表格。',
-  appPivotOnAddedSheet: '暫不支援在本次工作階段新增的工作表上建立樞紐分析表——請先儲存。',
   appPivotSourceNeedsRows: '樞紐分析表來源資料需要一列標題加資料列。',
   appPivotSourceRowLimit: '樞紐分析表來源資料最多 10,000 列。',
   appPivotSourceColLimit: '樞紐分析表來源資料最多 200 欄。',
@@ -520,7 +519,6 @@ export const zhTW = {
   appCfRuleUnsaveable: '這種設定格式化的條件規則無法儲存到 xlsx——請改用其他規則類型。',
   appSaveErrMultiSelectList: '多選清單驗證無法儲存到 xlsx——請先刪除該規則再儲存。',
   appSaveErrX14Cf: '該區域帶有擴充(x14)設定格式化的條件，暫時無法修改。',
-  appSaveErrPivotWithSheetOps: '新建的樞紐分析表不能和工作表管理變更一起儲存——請先儲存樞紐分析表。',
   appSaveErrPivotWithRowCol:
     '新建的樞紐分析表不能和所在工作表的列/欄變更一起儲存——請先儲存樞紐分析表。',
   appSaveErrTableWithRowCol: '新建的表格不能和所在工作表的列/欄變更一起儲存——請先儲存表格。',

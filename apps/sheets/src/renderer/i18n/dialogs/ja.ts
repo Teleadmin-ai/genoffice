@@ -192,6 +192,9 @@ export const ja = {
   dlgPivotAddCalc: '+ 集計フィールドを追加',
   dlgPivotTargetCell: '出力先の開始セル',
   dlgPivotTargetPlaceholder: '例: F1',
+  dlgPivotPlacement: 'ピボットテーブルの配置先',
+  dlgPivotNewSheet: '新規ワークシート',
+  dlgPivotExistingSheet: '既存のワークシート',
   dlgPivotTargetLocked: '編集時は出力範囲の左上セルは変わりません',
   dlgPivotNote:
     'ピボットテーブルは実際の OOXML PivotTable として生成され、保存後は Excel/WPS でそのまま認識・更新できます。',

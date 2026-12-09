@@ -194,6 +194,9 @@ export const pl = {
   dlgPivotAddCalc: '+ Dodaj pole obliczeniowe',
   dlgPivotTargetCell: 'Komórka docelowa',
   dlgPivotTargetPlaceholder: 'np. F1',
+  dlgPivotPlacement: 'Lokalizacja tabeli przestawnej',
+  dlgPivotNewSheet: 'Nowy arkusz',
+  dlgPivotExistingSheet: 'Istniejący arkusz',
   dlgPivotTargetLocked: 'Podczas edycji zakres wyników zachowuje swoją lewą górną komórkę',
   dlgPivotNote:
     'Tworzy prawdziwą tabelę przestawną OOXML, którą Excel/WPS rozpozna i odświeży po zapisaniu.',

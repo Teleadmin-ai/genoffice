@@ -384,8 +384,6 @@ export const ar = {
   appTableSelectRange: 'حدد نطاق بيانات أولاً — الرؤوس في صفه الأول.',
   appTableCreated: 'تم إنشاء الجدول — احفظ بـ ⌘S.',
   appTableCreateFailed: 'يتعذر إنشاء الجدول.',
-  appPivotOnAddedSheet:
-    'الجداول المحورية على الأوراق المضافة في هذه الجلسة غير مدعومة بعد — احفظ أولاً.',
   appPivotSourceNeedsRows: 'يحتاج مصدر الجدول المحوري إلى صف رؤوس وصفوف بيانات.',
   appPivotSourceRowLimit: 'يقتصر مصدر الجدول المحوري على 10,000 صف بيانات.',
   appPivotSourceColLimit: 'يقتصر مصدر الجدول المحوري على 200 عمود.',
@@ -563,8 +561,6 @@ export const ar = {
   appSaveErrMultiSelectList:
     'لا يمكن حفظ التحقق بقائمة متعددة الاختيار في xlsx — احذف القاعدة قبل الحفظ.',
   appSaveErrX14Cf: 'يحتوي هذا النطاق على تنسيق شرطي موسّع (x14) ولا يمكن تعديله حاليًا.',
-  appSaveErrPivotWithSheetOps:
-    'لا يمكن حفظ الجدول المحوري المنشأ حديثًا مع تغييرات إدارة الأوراق — احفظ الجدول المحوري أولاً.',
   appSaveErrPivotWithRowCol:
     'لا يمكن حفظ الجدول المحوري المنشأ حديثًا مع تغييرات الصفوف/الأعمدة في ورقته — احفظ الجدول المحوري أولاً.',
   appSaveErrTableWithRowCol:

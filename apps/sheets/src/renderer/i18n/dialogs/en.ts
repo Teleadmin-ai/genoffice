@@ -192,6 +192,9 @@ export const en = {
   dlgPivotAddCalc: '+ Add calculated field',
   dlgPivotTargetCell: 'Destination cell',
   dlgPivotTargetPlaceholder: 'e.g. F1',
+  dlgPivotPlacement: 'Place the PivotTable on',
+  dlgPivotNewSheet: 'New Worksheet',
+  dlgPivotExistingSheet: 'Existing Worksheet',
   dlgPivotTargetLocked: 'The output range keeps its top-left cell when editing',
   dlgPivotNote:
     'Creates a real OOXML PivotTable that Excel/WPS can recognize and refresh after saving.',

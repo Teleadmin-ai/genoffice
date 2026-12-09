@@ -1107,6 +1107,7 @@ export function App({
   /// on Apply.
   const pivotEditContextRef = useRef<PivotEditContext | null>(null)
   const [pivotSelectionKey, setPivotSelectionKey] = useState<string | null>(null)
+  const [pivotDefinitionsVersion, setPivotDefinitionsVersion] = useState(0)
   const lazyPreviewRef = useRef<{
     sessionId: string
     sheetId: string
@@ -5478,6 +5479,7 @@ export function App({
             .then((definition) => {
               if (lazyWorkbookRef.current === state) {
                 state.pivotDefinitions.set(pivot.path, definition)
+                setPivotDefinitionsVersion((version) => version + 1)
               }
             })
             .catch(() => undefined),
@@ -6474,6 +6476,7 @@ export function App({
         onEditPivot={(config) => handleEditPivotApplyImpl(pivotContext(), config)}
         onGetPivotFieldMembers={(fieldIndex) => pivotFieldMembersImpl(pivotContext(), fieldIndex)}
         pivotSelectionKey={pivotSelectionKey}
+        pivotDefinitionsVersion={pivotDefinitionsVersion}
         onRefreshPivot={() => handleRefreshPivotImpl(pivotContext())}
         onIsSelectionInPivot={() => isSelectionInPivotImpl(pivotContext())}
         onGetActiveCell={() => activeCellLabelImpl(dataToolsContext())}

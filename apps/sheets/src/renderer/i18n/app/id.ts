@@ -397,8 +397,6 @@ export const id = {
   appTableSelectRange: 'Pilih rentang data dahulu — header di baris pertamanya.',
   appTableCreated: 'Tabel dibuat — simpan dengan ⌘S.',
   appTableCreateFailed: 'Tidak dapat membuat tabel.',
-  appPivotOnAddedSheet:
-    'PivotTable pada lembar yang ditambahkan pada sesi ini belum didukung — simpan dahulu.',
   appPivotSourceNeedsRows: 'Sumber PivotTable memerlukan satu baris header plus baris data.',
   appPivotSourceRowLimit: 'Sumber PivotTable dibatasi 10.000 baris data.',
   appPivotSourceColLimit: 'Sumber PivotTable dibatasi 200 kolom.',
@@ -591,8 +589,6 @@ export const id = {
     'Validasi daftar pilihan ganda tidak dapat disimpan ke xlsx — hapus aturan tersebut sebelum menyimpan.',
   appSaveErrX14Cf:
     'Rentang ini memiliki pemformatan bersyarat yang diperluas (x14) dan untuk saat ini tidak dapat diubah.',
-  appSaveErrPivotWithSheetOps:
-    'PivotTable yang baru dibuat tidak dapat disimpan bersama perubahan pengelolaan sheet — simpan PivotTable terlebih dahulu.',
   appSaveErrPivotWithRowCol:
     'PivotTable yang baru dibuat tidak dapat disimpan bersama perubahan baris/kolom di sheet-nya — simpan PivotTable terlebih dahulu.',
   appSaveErrTableWithRowCol:

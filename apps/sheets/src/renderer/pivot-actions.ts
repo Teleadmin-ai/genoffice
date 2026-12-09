@@ -40,6 +40,8 @@ import {
 import type { SlicerMember, SlicerUiState } from './SlicerPanel'
 import type { TimelineUiState } from './TimelinePanel'
 import { resolvePivotSource } from './pivot-source'
+import { nextSheetName } from './sheet-names'
+import { workbookStructureLocked } from './univer-sync'
 import type { LazyWorkbookState, UniverRuntime, UniverWorksheet } from './univer-state'
 import {
   applyAiPivotAdd,
@@ -169,9 +171,10 @@ export function findPivotAtSelection(ctx: PivotActionContext): PivotHit | null {
   const state = ctx.lazyWorkbookRef.current
   const selection = activeSelection(ctx)
   if (!state || !selection) return null
+  // A sheet added this session has no file meta (so no file pivots) but can
+  // hold a pivot created this session — Insert PivotTable's "New Worksheet".
   const sheetMeta = state.file.sheets.find((sheet) => sheet.id === selection.sheetId)
-  if (!sheetMeta) return null
-  for (const pivot of sheetMeta.pivotTables) {
+  for (const pivot of sheetMeta?.pivotTables ?? []) {
     const definition = state.pivotDefinitions.get(pivot.path)
     const relayout =
       pivot.cachePath === null
@@ -362,10 +365,15 @@ export function pivotFieldOptions(
   }))
 }
 
+/// Where Excel puts a report created on a new worksheet: A3, leaving the two
+/// rows above free for report filters.
+export const NEW_SHEET_PIVOT_CELL = 'A3'
+
 /// Create PivotTable: Excel's default placement (first text field on Rows,
 /// first numeric field on Values) bakes the initial grid; the Fields pane then
-/// takes over. Returns an error message; null = success (the new pivot is
-/// selected so the pane can pick it up).
+/// takes over. "New Worksheet" inserts a sheet left of the source sheet, like
+/// Excel, and builds the report there at A3. Returns an error message; null =
+/// success (the new pivot is selected so the pane can pick it up).
 export function handleCreatePivot(
   ctx: PivotActionContext,
   request: PivotCreateRequest,
@@ -373,32 +381,89 @@ export function handleCreatePivot(
   const runtime = ctx.univerRef.current
   if (!runtime) return t('appWorkbookNotReady')
   const workbook = runtime.univerAPI.getActiveWorkbook()
-  const worksheet = workbook?.getActiveSheet()
-  if (!workbook || !worksheet) return t('appOpenWorkbookFirst')
+  const sourceSheet = workbook?.getActiveSheet()
+  if (!workbook || !sourceSheet) return t('appOpenWorkbookFirst')
   const state = ctx.lazyWorkbookRef.current
   if (!state) return t('appOpenXlsxFirst')
-  const sheetId = worksheet.getSheetId()
-  const fields = pivotFieldOptions(ctx, request.sourceRange)
+  const sheetId = sourceSheet.getSheetId()
+  // Fields come from the source sheet, which stops being the active one once
+  // a new worksheet is inserted.
+  const fields = pivotFieldOptions(ctx, request.sourceRange, sourceSheet)
   const model = defaultPivotModel(fields)
   if (validatePivotModel(model) !== null) return t('dlgPivotErrNeedValue')
-  const config = modelToConfig(model, request.sourceRange, request.targetCell)
+  const targetCell =
+    request.placement.kind === 'new-sheet'
+      ? NEW_SHEET_PIVOT_CELL
+      : request.placement.targetCell || 'A1'
+  const config = modelToConfig(model, request.sourceRange, targetCell)
   const parts = pivotConfigToOpParts(config, fields)
   if (typeof parts === 'string') return parts
+
+  let targetSheet = sourceSheet
+  if (request.placement.kind === 'new-sheet') {
+    const inserted = insertSheetBefore(runtime, state, sheetId)
+    if (typeof inserted === 'string') return inserted
+    targetSheet = inserted
+  }
+  const targetSheetId = targetSheet.getSheetId()
   try {
     const result = applyAiPivotAdd(runtime, state, {
       op: 'add_pivot',
       sheetId,
       sourceRange: request.sourceRange,
-      targetCell: request.targetCell || 'A1',
+      targetCell,
+      ...(targetSheetId === sheetId ? {} : { targetSheetId }),
       ...parts,
     })
-    worksheet.getRange(result.location.startRow, result.location.startColumn, 1, 1).activate()
+    // insertSheet already made a new worksheet the active one.
+    targetSheet.getRange(result.location.startRow, result.location.startColumn, 1, 1).activate()
     ctx.setPendingEdits(journalSize(state.editJournal))
-    ctx.setMessage(t('appPivotCreated', { cell: request.targetCell || 'A1' }))
+    ctx.setMessage(
+      t('appPivotCreated', {
+        cell:
+          targetSheetId === sheetId ? targetCell : `${targetSheet.getSheetName()}!${targetCell}`,
+      }),
+    )
     return null
   } catch (e) {
+    // The worksheet was only there to hold this report: take it back out
+    // rather than leave an empty tab behind the error.
+    if (targetSheetId !== sheetId) {
+      workbook.deleteSheet(targetSheetId)
+      sourceSheet.activate()
+      ctx.setPendingEdits(journalSize(state.editJournal))
+    }
     return e instanceof Error ? e.message : t('appPivotCreateFailed')
   }
+}
+
+/// Inserts a blank worksheet in front of `beforeSheetId` (Excel puts a new
+/// PivotTable sheet left of the data) and returns it, now active. The insert
+/// runs through the stock command, so the sheet-lifecycle listener journals it
+/// and the structure lock gate applies; returns an error message otherwise.
+function insertSheetBefore(
+  runtime: UniverRuntime,
+  state: LazyWorkbookState,
+  beforeSheetId: string,
+): UniverWorksheet | string {
+  const workbook = runtime.univerAPI.getActiveWorkbook()
+  if (!workbook) return t('appOpenWorkbookFirst')
+  if (workbookStructureLocked(state)) return t('appWorkbookStructureLocked')
+  const sheets = workbook.getSheets()
+  const before = new Set(sheets.map((sheet) => sheet.getSheetId()))
+  const index = Math.max(
+    0,
+    sheets.findIndex((sheet) => sheet.getSheetId() === beforeSheetId),
+  )
+  const name = nextSheetName(sheets.map((sheet) => sheet.getSheetName()))
+  workbook.insertSheet(name, { index })
+  // A gated insert is cancelled silently (and the facade then activates
+  // whatever sits at `index`), so trust only a sheet id that was not there.
+  const added = workbook.getSheets().find((sheet) => !before.has(sheet.getSheetId()))
+  if (!added || !state.editJournal.sheets.added.has(added.getSheetId())) {
+    return t('appSheetAddFailed')
+  }
+  return added
 }
 
 function topLeftOf(area: { startRow: number; startColumn: number }, rowsAbove: number): string {

@@ -439,8 +439,6 @@ export const fr = {
     "Sélectionnez d'abord la plage de données — les en-têtes dans sa première ligne.",
   appTableCreated: 'Tableau créé — enregistrez avec ⌘S.',
   appTableCreateFailed: 'Impossible de créer le tableau.',
-  appPivotOnAddedSheet:
-    "Les tableaux croisés dynamiques sur des feuilles ajoutées pendant cette session ne sont pas encore pris en charge — enregistrez d'abord.",
   appPivotSourceNeedsRows:
     "La source du tableau croisé dynamique nécessite une ligne d'en-tête plus des lignes de données.",
   appPivotSourceRowLimit:
@@ -651,8 +649,6 @@ export const fr = {
     "La validation par liste à sélection multiple ne peut pas être enregistrée en xlsx — supprimez la règle avant d'enregistrer.",
   appSaveErrX14Cf:
     'Cette plage comporte une mise en forme conditionnelle étendue (x14) et ne peut pas être modifiée pour le moment.',
-  appSaveErrPivotWithSheetOps:
-    "Un tableau croisé dynamique nouvellement créé ne peut pas être enregistré avec des changements de gestion des feuilles — enregistrez d'abord le tableau croisé dynamique.",
   appSaveErrPivotWithRowCol:
     "Un tableau croisé dynamique nouvellement créé ne peut pas être enregistré avec des changements de lignes/colonnes de sa feuille — enregistrez d'abord le tableau croisé dynamique.",
   appSaveErrTableWithRowCol:

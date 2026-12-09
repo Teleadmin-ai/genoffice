@@ -167,3 +167,104 @@ describe('getExpandFocusCell', () => {
     expect(getExpandFocusCell(dest, null, Direction.DOWN)).toEqual({ row: 40, column: 1 })
   })
 })
+
+/// Ctrl+Shift+Arrow, as Excel documents it: "extend the selection to the last
+/// nonblank cell in the same column or row as the active cell". The active
+/// cell stays put; the opposite corner jumps like Ctrl+Arrow along the active
+/// cell's column/row.
+describe('excelExpandRange (Ctrl+Shift+Arrow)', () => {
+  const { excelExpandRange } = _internals
+  const box = (row: number, column: number) => ({
+    startRow: row,
+    endRow: row,
+    startColumn: column,
+    endColumn: column,
+  })
+  const area = (startRow: number, startColumn: number, endRow: number, endColumn: number) => ({
+    startRow,
+    startColumn,
+    endRow,
+    endColumn,
+  })
+  // A1:A20 filled; B filled on rows 10-20 only (a ragged neighbour column).
+  const column = (rows: number[], col: number) =>
+    Object.fromEntries(rows.map((row) => [row, { [col]: { v: row } }]))
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  function ragged() {
+    const cells: Record<number, Record<number, ICellData>> = {}
+    for (const [row, cols] of Object.entries(column(range(0, 19), 0))) cells[+row] = { ...cols }
+    for (const row of range(9, 19)) cells[row] = { ...cells[row], 1: { v: row } }
+    return makeSheet(cells)
+  }
+
+  it('extends from the bottom of the data to the top of its block', () => {
+    const sheet = ragged()
+    expect(excelExpandRange(box(19, 0), box(19, 0), Direction.UP, sheet)).toMatchObject(
+      area(0, 0, 19, 0),
+    )
+  })
+
+  it('follows the active cell column, not every column of the selection', () => {
+    const sheet = ragged()
+    // A20:B20 with the active cell in A: column A's block reaches row 1.
+    expect(excelExpandRange(area(19, 0, 19, 1), box(19, 0), Direction.UP, sheet)).toMatchObject(
+      area(0, 0, 19, 1),
+    )
+    // Same selection, active cell in B: column B's block stops at row 10.
+    expect(excelExpandRange(area(19, 0, 19, 1), box(19, 1), Direction.UP, sheet)).toMatchObject(
+      area(9, 0, 19, 1),
+    )
+  })
+
+  it('moves the far edge back past the active cell instead of collapsing onto it', () => {
+    const sheet = ragged()
+    // From A6, Ctrl+Shift+Down gave A6:A20; Ctrl+Shift+Up then sends the far
+    // edge (row 20) to the top of the block: A1:A6, like Excel.
+    const down = excelExpandRange(box(5, 0), box(5, 0), Direction.DOWN, sheet)
+    expect(down).toMatchObject(area(5, 0, 19, 0))
+    expect(excelExpandRange(down!, box(5, 0), Direction.UP, sheet)).toMatchObject(area(0, 0, 5, 0))
+  })
+
+  it('stops at the next block when the next cell is blank, and at the sheet edge', () => {
+    const sheet = makeSheet({ 0: { 0: { v: 1 } }, 30: { 0: { v: 2 } } })
+    expect(excelExpandRange(box(0, 0), box(0, 0), Direction.DOWN, sheet)).toMatchObject(
+      area(0, 0, 30, 0),
+    )
+    expect(excelExpandRange(box(0, 0), box(0, 0), Direction.UP, sheet)).toBeNull()
+  })
+
+  it('works the same way along rows for Left/Right', () => {
+    const sheet = makeSheet({ 2: { 0: { v: 1 }, 1: { v: 2 }, 2: { v: 3 }, 3: { v: 4 } } })
+    expect(excelExpandRange(box(2, 3), box(2, 3), Direction.LEFT, sheet)).toMatchObject(
+      area(2, 0, 2, 3),
+    )
+    expect(excelExpandRange(box(2, 0), box(2, 0), Direction.RIGHT, sheet)).toMatchObject(
+      area(2, 0, 2, 3),
+    )
+  })
+
+  it('moves a merged active cell from its edge in the key direction', () => {
+    // A11:A12 merged and active; data in A1:A12.
+    const cells: Record<number, Record<number, ICellData>> = {}
+    for (const row of range(0, 11)) cells[row] = { 0: { v: row } }
+    const sheet = new Worksheet(
+      'test-unit',
+      {
+        id: 'merged',
+        name: 'Merged',
+        rowCount: 100,
+        columnCount: 26,
+        cellData: cells,
+        mergeData: [{ startRow: 10, endRow: 11, startColumn: 0, endColumn: 0 }],
+        rowData: {},
+        columnData: {},
+        defaultRowHeight: 19,
+        defaultColumnWidth: 73,
+      } as unknown as IWorksheetData,
+      new Styles(),
+    )
+    const merged = area(10, 0, 11, 0)
+    expect(excelExpandRange(merged, merged, Direction.UP, sheet)).toMatchObject(area(0, 0, 11, 0))
+  })
+})

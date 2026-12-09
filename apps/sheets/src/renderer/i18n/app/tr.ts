@@ -403,8 +403,6 @@ export const tr = {
   appTableSelectRange: 'Önce veri aralığını seçin — başlıklar ilk satırında olmalı.',
   appTableCreated: 'Tablo oluşturuldu — ⌘S ile kaydedin.',
   appTableCreateFailed: 'Tablo oluşturulamıyor.',
-  appPivotOnAddedSheet:
-    'Bu oturumda eklenen sayfalardaki pivotlar henüz desteklenmiyor — önce kaydedin.',
   appPivotSourceNeedsRows: 'Pivot kaynağı için başlık satırı ve veri satırları gerekir.',
   appPivotSourceRowLimit: 'Pivot kaynağı 10.000 veri satırıyla sınırlıdır.',
   appPivotSourceColLimit: 'Pivot kaynağı 200 sütunla sınırlıdır.',
@@ -619,8 +617,6 @@ export const tr = {
     'Çoklu seçim liste doğrulaması xlsx’e kaydedilemez — kaydetmeden önce kuralı silin.',
   appSaveErrX14Cf:
     'Bu aralıkta genişletilmiş (x14) koşullu biçimlendirme var ve henüz değiştirilemez.',
-  appSaveErrPivotWithSheetOps:
-    'Yeni oluşturulan bir PivotTable sayfa yönetimi değişiklikleriyle birlikte kaydedilemez — önce PivotTable’ı kaydedin.',
   appSaveErrPivotWithRowCol:
     'Yeni oluşturulan bir PivotTable kendi sayfasındaki satır/sütun değişiklikleriyle birlikte kaydedilemez — önce PivotTable’ı kaydedin.',
   appSaveErrTableWithRowCol:

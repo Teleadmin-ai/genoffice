@@ -400,8 +400,6 @@ export const ms = {
   appTableSelectRange: 'Pilih julat data dahulu — pengepala pada baris pertamanya.',
   appTableCreated: 'Jadual dicipta — simpan dengan ⌘S.',
   appTableCreateFailed: 'Tidak dapat mencipta jadual.',
-  appPivotOnAddedSheet:
-    'Jadual Pangsi pada helaian yang ditambah dalam sesi ini belum disokong — simpan dahulu.',
   appPivotSourceNeedsRows: 'Sumber pangsi memerlukan baris pengepala serta baris data.',
   appPivotSourceRowLimit: 'Sumber pangsi terhad kepada 10,000 baris data.',
   appPivotSourceColLimit: 'Sumber pangsi terhad kepada 200 lajur.',
@@ -592,8 +590,6 @@ export const ms = {
     'Pengesahihan senarai berbilang pilihan tidak boleh disimpan ke xlsx — padamkan peraturan itu sebelum menyimpan.',
   appSaveErrX14Cf:
     'Julat ini mempunyai pemformatan bersyarat lanjutan (x14) dan buat masa ini tidak boleh diubah.',
-  appSaveErrPivotWithSheetOps:
-    'Jadual Pangsi yang baru dicipta tidak boleh disimpan bersama perubahan pengurusan helaian — simpan Jadual Pangsi dahulu.',
   appSaveErrPivotWithRowCol:
     'Jadual Pangsi yang baru dicipta tidak boleh disimpan bersama perubahan baris/lajur helaiannya — simpan Jadual Pangsi dahulu.',
   appSaveErrTableWithRowCol:

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { Dropdown } from '@genoffice/ui'
 import type {
@@ -140,8 +140,25 @@ interface DragState {
 
 interface MenuState {
   readonly ref: PivotChipRef
+  /// Right edge of the chip's arrow button (the menu right-aligns to it).
   readonly x: number
+  /// Below the chip; `above` is the chip's top, used when the menu would run
+  /// past the bottom of the window (chips in Rows/Values sit low in the pane).
   readonly y: number
+  readonly above: number
+}
+
+const MENU_VIEWPORT_MARGIN = 4
+
+/// Top of a menu of `height` opened under a chip: below it when it fits in
+/// the window, otherwise above it, and never off the top edge.
+export function chipMenuTop(
+  menu: Pick<MenuState, 'y' | 'above'>,
+  height: number,
+  viewportHeight: number,
+): number {
+  if (menu.y + height <= viewportHeight - MENU_VIEWPORT_MARGIN) return menu.y
+  return Math.max(MENU_VIEWPORT_MARGIN, menu.above - height)
 }
 
 type SettingsTarget = PivotChipRef
@@ -174,6 +191,8 @@ export function PivotFieldPane({
   const paneRef = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<DragState | null>(null)
   const [menu, setMenu] = useState<MenuState | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [menuTop, setMenuTop] = useState<number | null>(null)
   const [settings, setSettings] = useState<SettingsTarget | null>(null)
   const dragRef = useRef(drag)
   dragRef.current = drag
@@ -239,6 +258,13 @@ export function PivotFieldPane({
       window.removeEventListener('pointercancel', onUp)
     }
   }, [dragging, model, fields, onModelChange])
+
+  // Measured before paint, so a menu that would leave the window is shown
+  // flipped above its chip instead of with items out of reach.
+  useLayoutEffect(() => {
+    const element = menuRef.current
+    setMenuTop(menu && element ? chipMenuTop(menu, element.offsetHeight, window.innerHeight) : null)
+  }, [menu])
 
   useEffect(() => {
     if (!menu) return
@@ -329,7 +355,7 @@ export function PivotFieldPane({
         }}
       >
         <span className="pivot-chip-label" title={label}>
-          {label}
+          <span>{label}</span>
           {page !== undefined && (
             <small>{page.item === null ? t('dlgPivotAllItems') : page.item}</small>
           )}
@@ -340,7 +366,7 @@ export function PivotFieldPane({
           aria-haspopup="menu"
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect()
-            setMenu({ ref, x: rect.right, y: rect.bottom })
+            setMenu({ ref, x: rect.right, y: rect.bottom, above: rect.top })
           }}
         >
           ▾
@@ -433,7 +459,12 @@ export function PivotFieldPane({
         </div>
       )}
       {menu && (
-        <div className="pivot-chip-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+        <div
+          ref={menuRef}
+          className="pivot-chip-menu"
+          role="menu"
+          style={{ left: menu.x, top: menuTop ?? menu.y }}
+        >
           {menuItems(menu.ref).map((item, index) => (
             <button
               key={index}

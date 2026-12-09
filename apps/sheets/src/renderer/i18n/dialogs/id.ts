@@ -193,6 +193,9 @@ export const id = {
   dlgPivotAddCalc: '+ Tambahkan bidang terhitung',
   dlgPivotTargetCell: 'Sel awal tujuan',
   dlgPivotTargetPlaceholder: 'mis. F1',
+  dlgPivotPlacement: 'Lokasi PivotTable',
+  dlgPivotNewSheet: 'Lembar Kerja Baru',
+  dlgPivotExistingSheet: 'Lembar Kerja yang Ada',
   dlgPivotTargetLocked: 'Sel kiri atas area keluaran tidak berubah saat mengedit',
   dlgPivotNote:
     'Membuat PivotTable OOXML asli yang dapat dikenali dan disegarkan oleh Excel/WPS setelah disimpan.',

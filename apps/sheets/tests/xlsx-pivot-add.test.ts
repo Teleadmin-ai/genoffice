@@ -9,6 +9,7 @@ import {
   planCellEditsToXlsx,
 } from '@genoffice/xlsx-gateway/gateway/xlsx-gateway'
 import type { SheetPivotAddition } from '@genoffice/xlsx-gateway/gateway/xlsx-gateway'
+import type { SheetEditPlan } from '@genoffice/xlsx-gateway/gateway/xlsx-sheets'
 import { parsePivotDefinition } from '@genoffice/xlsx-gateway/gateway/xlsx-pivot'
 import { buildEditFixture } from './fixture-builder'
 
@@ -33,14 +34,16 @@ function pivotAddition(overrides: Partial<SheetPivotAddition> = {}): SheetPivotA
 async function planWith(
   pivots: SheetPivotAddition[],
   structuralOps: Parameters<typeof planCellEditsToXlsx>[2] = [],
+  sheetPlan?: SheetEditPlan,
+  edits: Parameters<typeof planCellEditsToXlsx>[1] = [],
 ) {
   const source = await createBufferEntrySource(await buildEditFixture())
   return planCellEditsToXlsx(
     source,
-    [],
+    edits,
     structuralOps,
     [],
-    undefined,
+    sheetPlan,
     [],
     [],
     [],
@@ -624,5 +627,130 @@ describe('multi-level column pivots', () => {
         }),
       ]),
     ).rejects.toThrow(/inconsistent column line/)
+  })
+})
+
+/// Excel's "New Worksheet" placement: the report lives on a sheet the same
+/// save adds, so the pivot rides with the sheet plan.
+describe('pivot additions with sheet management in the same save', () => {
+  const newSheetPlan = (overrides: Partial<SheetEditPlan> = {}): SheetEditPlan => ({
+    renames: [],
+    additions: [{ name: 'Sheet1' }],
+    removals: [],
+    order: ['Sheet1', 'Data'],
+    orderChanged: true,
+    ...overrides,
+  })
+  // The baked header cell the renderer journals at A3 of the new sheet.
+  const bakedHeader = {
+    sheetName: 'Sheet1',
+    row: 2,
+    column: 0,
+    writeValue: true,
+    cell: { value: 'Row Labels' },
+  }
+
+  it('hosts the pivot on a sheet added by the same save', async () => {
+    const plan = await planWith(
+      [
+        pivotAddition({
+          sheetName: 'Sheet1',
+          location: { startRow: 2, startColumn: 0, endRow: 6, endColumn: 1 },
+        }),
+      ],
+      [],
+      newSheetPlan(),
+      [bakedHeader],
+    )
+    const workbook = plan.replaced.get('xl/workbook.xml') ?? ''
+    // the new sheet lands in front of its data, and the cache is registered
+    expect(workbook).toMatch(/<sheet name="Sheet1"[^>]*\/><sheet name="Data"/)
+    expect(workbook).toMatch(/<pivotCaches><pivotCache cacheId="1" r:id="rId\d+"\/><\/pivotCaches>/)
+    const newSheetPath = [...plan.added.keys()].find(
+      (path) => /^xl\/worksheets\/sheet\d+\.xml$/.test(path) && path !== 'xl/worksheets/sheet1.xml',
+    )
+    expect(newSheetPath).toBeDefined()
+    expect(plan.added.get(newSheetPath!)).toContain('Row Labels')
+    // the pivotTable part hangs off the new sheet, not off the source sheet
+    const newSheetRels = plan.added.get(newSheetPath!.replace(/([^/]+)$/, '_rels/$1.rels'))
+    expect(newSheetRels).toContain('relationships/pivotTable')
+    expect(plan.added.has('xl/worksheets/_rels/sheet1.xml.rels')).toBe(false)
+    expect(plan.added.get('xl/pivotTables/pivotTable1.xml')).toContain('<location ref="A3:B7"')
+    const cache = plan.added.get('xl/pivotCache/pivotCacheDefinition1.xml')
+    expect(cache).toContain('<worksheetSource ref="A1:C3" sheet="Data"/>')
+    // records are read from the source part, as without a sheet plan
+    expect(plan.added.get('xl/pivotCache/pivotCacheRecords1.xml')).toContain(
+      '<r><m/><n v="5"/><m/></r>',
+    )
+  })
+
+  it('names a source renamed in the same save by its new name and still reads its rows', async () => {
+    const plan = await planWith(
+      [
+        pivotAddition({
+          sheetName: 'Sheet1',
+          location: { startRow: 2, startColumn: 0, endRow: 6, endColumn: 1 },
+        }),
+      ],
+      [],
+      newSheetPlan({
+        renames: [{ sheetName: 'Data', newName: 'Ventes' }],
+        order: ['Sheet1', 'Ventes'],
+      }),
+    )
+    const cache = plan.added.get('xl/pivotCache/pivotCacheDefinition1.xml')
+    expect(cache).toContain('<worksheetSource ref="A1:C3" sheet="Ventes"/>')
+    expect(plan.added.get('xl/pivotCache/pivotCacheRecords1.xml')).toContain(
+      '<r><m/><n v="5"/><m/></r>',
+    )
+  })
+
+  it('reads the source rows from a sheet added by the same save', async () => {
+    const cell = (row: number, column: number, value: string | number) => ({
+      sheetName: 'Sheet1',
+      row,
+      column,
+      writeValue: true,
+      cell: { value },
+    })
+    const plan = await planWith(
+      [
+        pivotAddition({
+          sheetName: 'Data',
+          sourceSheetName: 'Sheet1',
+          sourceArea: { startRow: 0, startColumn: 0, endRow: 2, endColumn: 1 },
+          location: { startRow: 9, startColumn: 5, endRow: 12, endColumn: 6 },
+          fieldNames: ['Region', 'Amount'],
+          rowItems: ['East', 'West'],
+          values: [{ fieldIndex: 1, agg: 'sum' }],
+        }),
+      ],
+      [],
+      newSheetPlan({ order: ['Data', 'Sheet1'], orderChanged: false }),
+      [
+        cell(0, 0, 'Region'),
+        cell(0, 1, 'Amount'),
+        cell(1, 0, 'East'),
+        cell(1, 1, 10),
+        cell(2, 0, 'West'),
+        cell(2, 1, 20),
+      ],
+    )
+    const cache = plan.added.get('xl/pivotCache/pivotCacheDefinition1.xml')
+    expect(cache).toContain('<worksheetSource ref="A1:B3" sheet="Sheet1"/>')
+    const records = plan.added.get('xl/pivotCache/pivotCacheRecords1.xml')
+    expect(records).toContain('count="2"')
+    expect(records).toContain('<r><x v="0"/><n v="10"/></r>')
+    expect(records).toContain('<r><x v="1"/><n v="20"/></r>')
+  })
+
+  it('fails closed when the same save removes the pivot sheet or its source', async () => {
+    await expect(
+      planWith(
+        [pivotAddition({ sheetName: 'Sheet1' })],
+        [],
+        newSheetPlan({ removals: ['Data'], order: ['Sheet1'] }),
+      ),
+    ).rejects.toThrow(/removed in the same save/)
   })
 })

@@ -400,8 +400,6 @@ export const cs = {
   appTableSelectRange: 'Nejprve vyberte oblast dat — záhlaví v jejím prvním řádku.',
   appTableCreated: 'Tabulka vytvořena — uložte pomocí ⌘S.',
   appTableCreateFailed: 'Tabulku nelze vytvořit.',
-  appPivotOnAddedSheet:
-    'Kontingenční tabulky na listech přidaných v této relaci zatím nejsou podporovány — nejprve uložte.',
   appPivotSourceNeedsRows: 'Zdroj kontingenční tabulky potřebuje řádek záhlaví a datové řádky.',
   appPivotSourceRowLimit: 'Zdroj kontingenční tabulky je omezen na 10 000 datových řádků.',
   appPivotSourceColLimit: 'Zdroj kontingenční tabulky je omezen na 200 sloupců.',
@@ -592,8 +590,6 @@ export const cs = {
   appSaveErrMultiSelectList:
     'Ověření seznamem s vícenásobným výběrem nelze uložit do xlsx — před uložením pravidlo odstraňte.',
   appSaveErrX14Cf: 'Tato oblast má rozšířené (x14) podmíněné formátování a zatím ji nelze měnit.',
-  appSaveErrPivotWithSheetOps:
-    'Nově vytvořenou kontingenční tabulku nelze uložit společně se změnami správy listů — nejprve uložte kontingenční tabulku.',
   appSaveErrPivotWithRowCol:
     'Nově vytvořenou kontingenční tabulku nelze uložit společně se změnami řádků/sloupců na jejím listu — nejprve uložte kontingenční tabulku.',
   appSaveErrTableWithRowCol:
