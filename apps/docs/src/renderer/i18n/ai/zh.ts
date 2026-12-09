@@ -182,6 +182,7 @@ export const zh = {
   aiCmdToBody: '已将 {count} 个列表项转回正文',
   aiCmdImages: '已更新 {count} 张图片',
   aiCmdToc: '已插入目录({count} 个条目)',
+  aiCmdShapes3d: '已更新 {count} 个形状的三维效果',
   aiCmdSkipped: '(跳过 {count} 个受保护块)',
   aiStarterMindMap: '为这篇文档生成思维导图',
   aiMindMapBtn: 'AI 思维导图',

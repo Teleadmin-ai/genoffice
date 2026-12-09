@@ -4,6 +4,7 @@ import { attrsOf, childrenOf, findChild, nameOf, type XNode } from './xml-utils'
 import { EMU_PER_PX } from './parse-xml-text'
 import { placedOutsideGroup, type GroupXfrm } from './group-drawings'
 import { DEFAULT_THEME_COLORS } from './theme'
+import { isDefaultScene } from './shape-3d'
 import type {
   SectionSettings,
   TextGlow,
@@ -168,7 +169,7 @@ const PRST_CLR_HEX: Record<string, string> = {
 }
 
 /** one a:gs stop -> sRGB triple (srgbClr/sysClr/prstClr or theme-resolved schemeClr, lumMod/lumOff applied) */
-function gradStopRgb(gs: XNode, theme?: ThemeColors | null): number[] | null {
+function gradStopRgb(gs: XNode, theme?: ThemeColors | null, phClr?: string): number[] | null {
   const srgb = attrsOf(findChild(gs, 'a:srgbClr') ?? {})['val']
   let base: string | undefined = srgb
   if (!base) {
@@ -185,9 +186,16 @@ function gradStopRgb(gs: XNode, theme?: ThemeColors | null): number[] | null {
   }
   const scheme = base ? undefined : findChild(gs, 'a:schemeClr')
   if (!base && scheme) {
-    const slot = SCHEME_CLR_SLOTS[attrsOf(scheme)['val'] ?? '']
-    if (!slot) return null
-    base = (theme?.[slot] as string | undefined) ?? DEFAULT_THEME_COLORS[slot]
+    const val = attrsOf(scheme)['val'] ?? ''
+    // phClr: the color a theme style template is placed with (the shape's style reference)
+    if (val === 'phClr') {
+      if (!phClr) return null
+      base = phClr
+    } else {
+      const slot = SCHEME_CLR_SLOTS[val]
+      if (!slot) return null
+      base = (theme?.[slot] as string | undefined) ?? DEFAULT_THEME_COLORS[slot]
+    }
   }
   const baseTrimmed = (base ?? '').trim()
   if (!baseTrimmed || !/^[0-9A-Fa-f]{6}$/.test(baseTrimmed)) return null
@@ -213,9 +221,10 @@ function gradStopRgb(gs: XNode, theme?: ThemeColors | null): number[] | null {
 export function colorNodeHex(
   node: XNode | undefined,
   theme?: ThemeColors | null,
+  phClr?: string,
 ): string | undefined {
   if (!node) return undefined
-  const rgb = gradStopRgb(node, theme)
+  const rgb = gradStopRgb(node, theme, phClr)
   if (!rgb) return undefined
   return rgb
     .map((c) =>
@@ -242,23 +251,39 @@ function rotOf(node: XNode | undefined): { lat: number; lon: number; rev: number
   return { lat: intAttr(rot, 'lat', 0), lon: intAttr(rot, 'lon', 0), rev: intAttr(rot, 'rev', 0) }
 }
 
+/** a theme effect style's 3-D (a:effectStyle's a:scene3d and a:sp3d), as a shape's style refers to it */
+export interface StyleEffect3d {
+  scene3d?: XNode
+  sp3d?: XNode
+}
+
 /**
  * The 3-D of a shape: a:scene3d (camera and light rig) and a:sp3d (depth,
- * bevels, material, contour) of its wps:spPr. Undefined when the shape has no
- * camera, which is how Word marks a flat shape. Same reading as Slides'
- * parseScene3D (pptx-engine), so both apps draw one model.
+ * bevels, material, contour) of its wps:spPr. A shape without its own takes
+ * those of the theme effect style it refers to (wps:style a:effectRef), the
+ * scene and the 3-D format each on its own, with phClr as the reference's
+ * color. Undefined when there is no camera, which is how Word marks a flat
+ * shape, or when the scene is the flat default with nothing 3-D under it.
+ * Same reading as Slides' parseScene3D (pptx-engine), so both apps draw one
+ * model. `bodyPr` carries Keep text flat (a:flatTx).
  */
 export function shapeScene3d(
   spPr: XNode | undefined,
   theme?: ThemeColors | null,
+  style?: { effect?: StyleEffect3d | null; phClr?: string },
+  bodyPr?: XNode,
 ): TextboxScene3D | undefined {
   if (!spPr) return undefined
-  const scene = findChild(spPr, 'a:scene3d')
+  const ownScene = findChild(spPr, 'a:scene3d')
+  const ownSp3d = findChild(spPr, 'a:sp3d')
+  const scene = ownScene ?? style?.effect?.scene3d
+  const sp3d = ownSp3d ?? style?.effect?.sp3d
   const camera = findChild(scene ?? {}, 'a:camera')
   const cameraPreset = attrsOf(camera ?? {})['prst']
   if (!camera || !cameraPreset) return undefined
+  // the style's colors are placed with the reference's; the shape's own have no phClr
+  const sp3dPh = ownSp3d ? undefined : style?.phClr
   const rig = findChild(scene ?? {}, 'a:lightRig')
-  const sp3d = findChild(spPr, 'a:sp3d')
   const sp3dAttrs = attrsOf(sp3d ?? {})
   const bevel = (node: XNode) => ({
     wEmu: intAttr(node, 'w', 76200),
@@ -267,8 +292,8 @@ export function shapeScene3d(
   })
   const bevelT = findChild(sp3d ?? {}, 'a:bevelT')
   const bevelB = findChild(sp3d ?? {}, 'a:bevelB')
-  const extrusionColor = colorNodeHex(findChild(sp3d ?? {}, 'a:extrusionClr'), theme)
-  const contourColor = colorNodeHex(findChild(sp3d ?? {}, 'a:contourClr'), theme)
+  const extrusionColor = colorNodeHex(findChild(sp3d ?? {}, 'a:extrusionClr'), theme, sp3dPh)
+  const contourColor = colorNodeHex(findChild(sp3d ?? {}, 'a:contourClr'), theme, sp3dPh)
   const contourW = intAttr(sp3d, 'contourW', 0)
   const cameraRot = rotOf(camera)
   const lightRot = rotOf(rig)
@@ -289,6 +314,18 @@ export function shapeScene3d(
   // width draws nothing but is kept
   if (contourW > 0 || contourColor)
     out.contour = { wEmu: contourW, color: contourColor ?? '000000' }
+  const has3d =
+    out.bevelTop ||
+    out.bevelBottom ||
+    out.material ||
+    out.extrusionEmu ||
+    out.zEmu ||
+    out.extrusionColor ||
+    out.contour
+  // the flat scene with nothing under it: Word's way of saying the shape is flat
+  if (!has3d && isDefaultScene(out)) return undefined
+  if ((!ownScene && scene) || (!ownSp3d && sp3d)) out.themed = true
+  if (bodyPr && findChild(bodyPr, 'a:flatTx')) out.flatText = true
   return out
 }
 

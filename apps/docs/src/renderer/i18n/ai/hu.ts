@@ -197,6 +197,7 @@ export const hu = {
   aiCmdToBody: '{count} listaelem visszaalakítva normál szöveggé',
   aiCmdImages: '{count} kép frissítve',
   aiCmdToc: 'Tartalomjegyzék beszúrva ({count} bejegyzés)',
+  aiCmdShapes3d: '3-D frissítve ({count} alakzat)',
   aiCmdSkipped: ' ({count} védett blokk kihagyva)',
   aiStarterMindMap: 'Készíts gondolattérképet a dokumentumról',
   aiMindMapBtn: 'AI gondolattérkép',

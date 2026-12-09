@@ -186,6 +186,7 @@ export const he = {
   aiCmdToBody: 'הוחזרו {count} פריטי רשימה לטקסט רגיל',
   aiCmdImages: 'עודכנו {count} תמונות',
   aiCmdToc: 'הוסף תוכן עניינים ({count} ערכים)',
+  aiCmdShapes3d: 'עודכן תלת-ממד של {count} צורות',
   aiCmdSkipped: ' (דולגו {count} בלוקים מוגנים)',
   aiStarterMindMap: 'צור מפת חשיבה של המסמך הזה',
   aiMindMapBtn: 'מפת חשיבה AI',

@@ -7,7 +7,13 @@
  * It rides on the box as a border-image with an outset, because a tilted or
  * extruded shape reaches past its box and the box clips its content
  * (overflow: hidden for fixed-height text), while its own border image is
- * painted outside that clip. The text stays flat on the front face.
+ * painted outside that clip.
+ *
+ * What lies on the front face turns with it: the box itself takes the map of
+ * that face (`warp`: the camera's plane map for a picture fill, Slides' text
+ * tilt for text), and the faces are drawn through the inverse of that map, so
+ * they land where the projection puts them while the text and the picture are
+ * carried onto the face. Keep text flat (a:flatTx) leaves the text upright.
  */
 import type { TextboxDisplay, TextboxScene3D } from '@genoffice/docx-engine'
 import {
@@ -19,10 +25,12 @@ import {
   flattenSvgPath,
   inPlaneRotationDeg,
   outlinePath,
+  planeAffine,
   roundRectRing,
   type ExtrusionRender,
   type Scene3DProps,
 } from '../../../../../packages/pptx-render/src/scene3d'
+import { pictureProjection } from '../../../../../packages/pptx-render/src/picture-3d'
 import { isPillPreset } from '../../../../../packages/pptx-render/src/preset-geometry'
 import { isStraightLineKind, shapePaths } from './shape-svg'
 
@@ -90,7 +98,7 @@ export function outlineRings(box: TextboxDisplay, w: number, h: number): number[
  */
 export function boxTurnDeg(box: TextboxDisplay): number {
   const own = box.rotDeg ?? 0
-  if (!box.scene3d || isStraightLineKind(box.prst) || box.fillImageDataUrl) return own
+  if (!box.scene3d || isStraightLineKind(box.prst)) return own
   const spin = inPlaneRotationDeg(scene3dProps(box.scene3d)) ?? 0
   return own + spin
 }
@@ -100,6 +108,89 @@ export interface Shape3dRender {
   extrusion?: ExtrusionRender
   /** the flat face's fill once the material and light have tinted it (hex without '#') */
   tintedFill?: string
+  /**
+   * Where the front face lies: a row-major 3x3 map of the box's local px
+   * (origin top left) that the box is drawn through, so its text or picture
+   * lies on the face. Absent when the face is the box as it stands.
+   */
+  warp?: number[]
+}
+
+/** below this the face is seen edge on: text squeezed to nothing is left flat */
+const MIN_TILT_DET = 0.05
+
+/** Slides' text tilt (a 2x2 map about the centre) as a 3x3 map of local px */
+function tiltWarp(
+  t: { a: number; b: number; c: number; d: number },
+  w: number,
+  h: number,
+): number[] {
+  const cx = w / 2
+  const cy = h / 2
+  return [t.a, t.c, cx - t.a * cx - t.c * cy, t.b, t.d, cy - t.b * cx - t.d * cy, 0, 0, 1]
+}
+
+/** m · n, row-major 3x3 */
+export function mul3(m: number[], n: number[]): number[] {
+  const out: number[] = []
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 3; c++)
+      out.push(m[r * 3]! * n[c]! + m[r * 3 + 1]! * n[3 + c]! + m[r * 3 + 2]! * n[6 + c]!)
+  return out
+}
+
+/** the mirror of a box about its middle (a picture box turned over whole) */
+export function mirror3(flipH: boolean, flipV: boolean, w: number, h: number): number[] {
+  return [flipH ? -1 : 1, 0, flipH ? w : 0, 0, flipV ? -1 : 1, flipV ? h : 0, 0, 0, 1]
+}
+
+function invert3(m: number[]): number[] | null {
+  const [a, b, c, d, e, f, g, h, i] = m as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
+  const A = e * i - f * h
+  const B = -(d * i - f * g)
+  const C = d * h - e * g
+  const det = a * A + b * B + c * C
+  if (Math.abs(det) < 1e-12) return null
+  return [
+    A / det,
+    -(b * i - c * h) / det,
+    (b * f - c * e) / det,
+    B / det,
+    (a * i - c * g) / det,
+    -(a * f - c * d) / det,
+    C / det,
+    -(a * h - b * g) / det,
+    (a * e - b * d) / det,
+  ]
+}
+
+const isIdentity = (m: number[]) => m.every((v, k) => Math.abs(v - (k % 4 === 0 ? 1 : 0)) < 1e-9)
+
+/**
+ * The CSS transform that draws the box through a 3x3 map of its local px: the
+ * box turns about its centre, the map is about its top left corner.
+ */
+export function warpCss(m: number[], w: number, h: number): string {
+  const n = m.map((v) => v / m[8]!)
+  const k = (v: number) => Number(v.toFixed(9))
+  const [a, b, c, d, e, f, g, hh, i] = n.map(k) as number[]
+  const cx = R(w / 2)
+  const cy = R(h / 2)
+  const affine = g === 0 && hh === 0
+  const map = affine
+    ? `matrix(${a},${d},${b},${e},${c},${f})`
+    : `matrix3d(${a},${d},0,${g},${b},${e},0,${hh},0,0,1,0,${c},${f},0,${i})`
+  return `translate(${-cx}px,${-cy}px) ${map} translate(${cx}px,${cy}px)`
 }
 
 /**
@@ -110,11 +201,11 @@ export interface Shape3dRender {
  */
 export function shape3dRender(box: TextboxDisplay, w: number, h: number): Shape3dRender | null {
   if (!box.scene3d || w <= 0 || h <= 0) return null
-  // lines keep their stroke rendering; a picture front needs the bitmap path
-  // Slides has (relief), not wired here yet
-  if (isStraightLineKind(box.prst) || box.fillImageDataUrl) return null
+  // lines keep their stroke rendering
+  if (isStraightLineKind(box.prst)) return null
   const scene = scene3dProps(box.scene3d)
   const rings = outlineRings(box, w, h)
+  if (box.fillImageDataUrl) return picture3dRender(box, scene, rings, w, h)
   const filled = !!box.fill
   const frontColor = box.fill ? hex(box.fill) : '#FFFFFF'
   const stroke = box.borderColor
@@ -174,6 +265,12 @@ export function shape3dRender(box: TextboxDisplay, w: number, h: number): Shape3
   }
   // Word colors the extruded walls with the outline color when there is one, else the fill
   const sideColor = scene.extrusionColor ?? stroke.strokeColor ?? frontColor
+  // the text lies on the tilted face, as Slides draws it (textTilt), unless kept flat
+  const tilt = box.scene3d.flatText ? null : planeAffine(scene)
+  const warp =
+    tilt && Math.abs(tilt.a * tilt.d - tilt.b * tilt.c) >= MIN_TILT_DET
+      ? tiltWarp(tilt, w, h)
+      : undefined
   const extrusion = buildExtrusion({
     rings,
     w,
@@ -206,7 +303,41 @@ export function shape3dRender(box: TextboxDisplay, w: number, h: number): Shape3
       : {}),
     ...stroke,
   })
-  return extrusion ? { extrusion } : null
+  return extrusion ? { extrusion, ...(warp ? { warp } : {}) } : null
+}
+
+/**
+ * A shape filled with a picture: Slides' picture projection. The picture is
+ * the front, drawn by the box itself through the camera's map of its frame;
+ * the walls and the bevel strips are faces around and over it.
+ */
+function picture3dRender(
+  box: TextboxDisplay,
+  scene: Scene3DProps,
+  rings: number[][],
+  w: number,
+  h: number,
+): Shape3dRender | null {
+  // a picture cut to a preset outline is clipped by that outline, walls and all
+  if (box.prst && !box.pathData && box.prst !== 'rect') return null
+  const strokeWidthPx = box.borderColor ? (box.borderWidthPx ?? 0.75) : 0
+  const result = pictureProjection({
+    scene,
+    w,
+    h,
+    rings,
+    scale: 1 / EMU_PER_PX,
+    ...(box.borderColor ? { strokeColor: hex(box.borderColor) } : {}),
+    padPx: strokeWidthPx / 2,
+  })
+  const projection = result?.projection
+  if (!projection) return null
+  const faces = [...projection.behind, ...projection.veils]
+  if (!faces.length && isIdentity(projection.matrix)) return null
+  return {
+    extrusion: { faces, ...(projection.silhouette ? { shadowPath: projection.silhouette } : {}) },
+    ...(isIdentity(projection.matrix) ? {} : { warp: projection.matrix }),
+  }
 }
 
 /** Bounding box of every face (local px), strokes included. */
@@ -229,6 +360,43 @@ function facesBounds(ext: ExtrusionRender): { x0: number; y0: number; x1: number
   return { x0, y0, x1, y1 }
 }
 
+/**
+ * The faces through the inverse of the box's own map: drawn on the box, the
+ * map carries them back to where the projection put them. Null when a face
+ * lies where the map cannot reach (behind the eye of a perspective).
+ */
+function unwarpFaces(ext: ExtrusionRender, warp: number[]): ExtrusionRender | null {
+  const inv = invert3(warp)
+  if (!inv) return null
+  const faces = []
+  for (const face of ext.faces) {
+    // the mesh's paths are absolute polygons (M/L/Z, open edges for a wireframe):
+    // each point goes through the map, the commands stay as they are
+    const toks = face.path.trim().split(/[\s,]+/)
+    const out: string[] = []
+    for (let i = 0; i < toks.length;) {
+      const tok = toks[i]!
+      if (/^[A-Za-z]$/.test(tok)) {
+        out.push(tok)
+        i++
+        continue
+      }
+      const x = Number(tok)
+      const y = Number(toks[i + 1])
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+      const q = inv[6]! * x + inv[7]! * y + inv[8]!
+      if (!(q > 1e-9)) return null
+      out.push(
+        String(R((inv[0]! * x + inv[1]! * y + inv[2]!) / q)),
+        String(R((inv[3]! * x + inv[4]! * y + inv[5]!) / q)),
+      )
+      i += 2
+    }
+    faces.push({ ...face, path: out.join(' ') })
+  }
+  return { ...ext, faces }
+}
+
 /** '#RRGGBBAA' → fill + fill-opacity attributes (SVG 1.1 renderers ignore 8-digit hex) */
 function paintAttrs(name: 'fill' | 'stroke', color: string): string {
   if (color === 'transparent' || color === 'none') return `${name}="none"`
@@ -242,7 +410,17 @@ function paintAttrs(name: 'fill' | 'stroke', color: string): string {
  * past the box by the outsets the projection needs. Null when there is
  * nothing drawn (no finite face).
  */
-export function shape3dCss(ext: ExtrusionRender, w: number, h: number): string | null {
+export function shape3dCss(
+  ext: ExtrusionRender,
+  w: number,
+  h: number,
+  warp?: number[],
+): string | null {
+  if (warp) {
+    const drawn = unwarpFaces(ext, warp)
+    if (!drawn) return null
+    ext = drawn
+  }
   const b = facesBounds(ext)
   if (![b.x0, b.y0, b.x1, b.y1].every(Number.isFinite)) return null
   // a pixel of slack on every side so antialiased edges are not cut

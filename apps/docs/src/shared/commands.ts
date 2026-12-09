@@ -316,6 +316,8 @@ export const COMMANDS = {
   'insert-section-break': {},
   'text-effects-preset': {},
   'shape-text-direction': {},
+  'shape-3d': {},
+  'shape-3d-options': {},
   'picture-graphics-fill': {},
   'picture-wrap': {},
   'picture-rotate': {},

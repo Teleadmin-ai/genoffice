@@ -194,6 +194,7 @@ export const ru = {
   aiCmdToBody: 'Возвращено элементов списка в основной текст: {count}',
   aiCmdImages: 'Обновлено изображений: {count}',
   aiCmdToc: 'Вставлено оглавление (элементов: {count})',
+  aiCmdShapes3d: 'Обновлен объем фигур (фигур: {count})',
   aiCmdSkipped: ' (пропущено защищенных блоков: {count})',
   aiStarterMindMap: 'Создать ментальную карту документа',
   aiMindMapBtn: 'ИИ-ментальная карта',

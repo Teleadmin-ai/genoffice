@@ -2431,3 +2431,24 @@ export function IconChevronRight(props: IconProps) {
     </Svg>
   )
 }
+
+/** Shape Format > Bevel: a raised square, its slopes running out to the corners */
+export function IconBevel(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="0.6" />
+      <rect x="5.5" y="5.5" width="5" height="5" />
+      <path d="M2.7 2.7 5.5 5.5M13.3 2.7 10.5 5.5M2.7 13.3 5.5 10.5M13.3 13.3 10.5 10.5" />
+    </Svg>
+  )
+}
+
+/** Shape Format > 3-D Rotation: a cube seen from above and to the side */
+export function IconRotate3d(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 2.2 13.4 5v6L8 13.8 2.6 11V5Z" />
+      <path d="M2.6 5 8 7.8 13.4 5M8 7.8v6" />
+    </Svg>
+  )
+}

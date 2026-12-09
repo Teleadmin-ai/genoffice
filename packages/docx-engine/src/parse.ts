@@ -199,6 +199,7 @@ import {
   resolveAnchorPageYEmu,
   shapeScene3d,
   sideMarginXEmu,
+  type StyleEffect3d,
   topLevelDrawings,
   w14GlowOf,
   w14ReflectionOf,
@@ -601,6 +602,7 @@ export async function parseDocx(
     noteNumFmts,
     compatibilityMode,
     themeColors: theme.colors,
+    themeEffect3d: theme.effect3d,
     themeFonts: theme.rFonts,
     mediaByRid,
     oleMathByRid,
@@ -938,6 +940,8 @@ interface BuildContext {
   noteNumFmts?: Map<string, string>
   /** live palette for w:themeColor resolution (built-in Office palette when the doc has no theme part) */
   themeColors?: ThemeColors | null
+  /** the 3-D of each theme effect style (a:effectStyleLst order), what a shape's a:effectRef idx - 1 picks */
+  themeEffect3d?: ReadonlyArray<StyleEffect3d | null>
   /** theme font scheme for w:asciiTheme/... resolution */
   themeFonts?: ThemeFonts | null
   /** pre-resolved a:blip rId -> data/external URL for pictures inside w:tbl (extractCell is sync, media reads are async) */
@@ -3541,10 +3545,21 @@ function extractTextboxes(
       const rot = parseInt(attrsOf(xfrm ?? {})['rot'] ?? '', 10)
       if (Number.isFinite(rot) && rot !== 0) box.rotDeg = Math.round(rot / 60000)
       applyXfrmFlips(box, attrsOf(xfrm ?? {}))
-      // Format Shape > 3-D Format / 3-D Rotation (the shape's own; a theme
-      // effectRef's 3-D is not read yet)
-      const scene3d = shapeScene3d(spPr, ctx.themeColors)
+      // Format Shape > 3-D Format / 3-D Rotation: the shape's own, else its
+      // theme effect style's (wps:style a:effectRef, 1-based into effectStyleLst)
+      const effectRef = findChild(findChild(shape, 'wps:style') ?? {}, 'a:effectRef')
+      const effectIdx = parseInt(attrsOf(effectRef ?? {})['idx'] ?? '0', 10) || 0
+      const styleEffect = effectIdx > 0 ? ctx.themeEffect3d?.[effectIdx - 1] : undefined
+      const scene3d = shapeScene3d(
+        spPr,
+        ctx.themeColors,
+        styleEffect
+          ? { effect: styleEffect, phClr: colorNodeHex(effectRef, ctx.themeColors) }
+          : undefined,
+        findChild(shape, 'wps:bodyPr'),
+      )
       if (scene3d) box.scene3d = scene3d
+      if (styleEffect?.scene3d) box.themeEffect3d = true
       const ext = findChild(xfrm ?? {}, 'a:ext')
       const cx = ext ? parseInt(attrsOf(ext)['cx'] ?? '', 10) : NaN
       if (Number.isFinite(cx) && cx > 0) box.widthPx = Math.round((cx * scaleX) / EMU_PER_PX)
@@ -9099,6 +9114,8 @@ async function parseTheme(zip: JSZip): Promise<{
   rFonts: ThemeFonts
   /** w:themeFontLang of a document with no theme part */
   lang?: Pick<ThemeFonts, 'eaLang' | 'bidiLang'>
+  /** the 3-D of each a:effectStyle, in order (null: the style has none) */
+  effect3d: Array<StyleEffect3d | null>
 }> {
   // no theme part: Word still resolves schemeClr/themeColor references
   // against the built-in Office palette, so a missing part must not null out
@@ -9112,7 +9129,20 @@ async function parseTheme(zip: JSZip): Promise<{
   if (bidiLang) rFonts.bidiLang = bidiLang
   const colors = xml ? readThemeColors(xml) : { ...DEFAULT_THEME_COLORS }
   const lang = !fonts && (eaLang || bidiLang) ? { eaLang, bidiLang } : undefined
-  return { fonts, colors, rFonts, ...(lang ? { lang } : {}) }
+  return { fonts, colors, rFonts, ...(lang ? { lang } : {}), effect3d: themeEffect3dOf(xml) }
+}
+
+/** a theme's a:effectStyleLst read for the 3-D of each style (a shape's a:effectRef picks one) */
+function themeEffect3dOf(themeXml: string | undefined): Array<StyleEffect3d | null> {
+  const lst =
+    themeXml && /<a:effectStyleLst\b[^>]*>[\s\S]*?<\/a:effectStyleLst>/.exec(themeXml)?.[0]
+  if (!lst || !/<a:(?:scene3d|sp3d)\b/.test(lst)) return []
+  const root = (xmlParser.parse(lst) as XNode[]).find((n) => nameOf(n) === 'a:effectStyleLst')
+  return findChildren(root ?? {}, 'a:effectStyle').map((style) => {
+    const scene3d = findChild(style, 'a:scene3d')
+    const sp3d = findChild(style, 'a:sp3d')
+    return scene3d || sp3d ? { ...(scene3d ? { scene3d } : {}), ...(sp3d ? { sp3d } : {}) } : null
+  })
 }
 
 /** settings.xml w:themeFontLang w:eastAsia / w:bidi */

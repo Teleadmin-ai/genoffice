@@ -1,5 +1,6 @@
 import { sdtCheckboxGlyphs, sdtCheckboxIsChecked, syncSdtCheckbox } from './checkbox-control'
 import { setDrawingRelSize, setVmlRelSize, type RelSize } from './relative-size'
+import { has3dPatch, patchBodyPrFlatText, patchSpPr3d, type Shape3dPatch } from './shape-3d'
 import type {
   CellMargins,
   CharIndents,
@@ -1558,9 +1559,28 @@ export interface ShapeStylePatch {
   borderWidthPx?: number | null
   /** wps:bodyPr@vert; null is horizontal (the attribute goes); undefined = keep */
   vert?: TextboxVert | null
+  /** Format Shape > 3-D: the parts of a:scene3d / a:sp3d that change (shape3dPatchOf); undefined = keep */
+  shape3d?: Shape3dPatch
+  /** the theme effect style the shape refers to is 3-D: a shape left flat has to say so */
+  shape3dOverTheme?: boolean
+  /** wps:bodyPr a:flatTx (Keep text flat); undefined = keep */
+  flatText?: boolean
   /** the box's own drawing (TextboxDisplay.drawingIndex); without it the box is the nth box drawing */
   drawingIndex?: number
 }
+
+/** nothing in the patch would change the drawing */
+const isNoStylePatch = (s: ShapeStylePatch | null | undefined): boolean =>
+  s == null ||
+  (s.fillHex === undefined &&
+    s.borderHex === undefined &&
+    s.rotDeg === undefined &&
+    !s.toggleFlipH &&
+    !s.toggleFlipV &&
+    s.borderWidthPx === undefined &&
+    s.vert === undefined &&
+    !(s.shape3d && has3dPatch(s.shape3d)) &&
+    s.flatText === undefined)
 
 function patchBodyVert(drawingXml: string, vert: TextboxVert | null): string {
   const bodyPr = /<wps:bodyPr\b[^>]*>/.exec(drawingXml)
@@ -1648,20 +1668,7 @@ export function patchShapeStyles(
   paragraphXml: string,
   styles: ReadonlyArray<ShapeStylePatch | null | undefined>,
 ): string {
-  if (
-    styles.every(
-      (s) =>
-        s == null ||
-        (s.fillHex === undefined &&
-          s.borderHex === undefined &&
-          s.rotDeg === undefined &&
-          !s.toggleFlipH &&
-          !s.toggleFlipV &&
-          s.borderWidthPx === undefined &&
-          s.vert === undefined),
-    )
-  )
-    return paragraphXml
+  if (styles.every(isNoStylePatch)) return paragraphXml
   const drawings = xmlSegments(paragraphXml, 'w:drawing', 0, paragraphXml.length)
   let out = ''
   let cursor = 0
@@ -1669,17 +1676,7 @@ export function patchShapeStyles(
   for (const [index, drawing] of drawings.entries()) {
     let drawingXml = paragraphXml.slice(drawing.start, drawing.end)
     const style = targets[index]
-    if (
-      !style ||
-      (style.fillHex === undefined &&
-        style.borderHex === undefined &&
-        style.rotDeg === undefined &&
-        !style.toggleFlipH &&
-        !style.toggleFlipV &&
-        style.borderWidthPx === undefined &&
-        style.vert === undefined)
-    )
-      continue
+    if (!style || isNoStylePatch(style)) continue
     const flips = !!style.toggleFlipH || !!style.toggleFlipV
     const spPrMatch = /<wps:spPr>[\s\S]*?<\/wps:spPr>/.exec(drawingXml)
     if (spPrMatch) {
@@ -1705,6 +1702,7 @@ export function patchShapeStyles(
       if (style.rotDeg !== undefined) spPr = patchShapeRotation(spPr, style.rotDeg)
       if (flips) spPr = toggleShapeFlips(spPr, !!style.toggleFlipH, !!style.toggleFlipV)
       if (style.borderWidthPx !== undefined) spPr = patchShapeLineWidth(spPr, style.borderWidthPx)
+      if (style.shape3d) spPr = patchSpPr3d(spPr, style.shape3d, !!style.shape3dOverTheme)
       drawingXml = drawingXml.replace(spPrMatch[0], spPr)
     }
     // a picture drawn as a box of its paragraph turns on its own pic:spPr
@@ -1716,6 +1714,8 @@ export function patchShapeStyles(
       drawingXml = drawingXml.replace(picSpPr[0], spPr)
     }
     if (style.vert !== undefined) drawingXml = patchBodyVert(drawingXml, style.vert)
+    if (style.flatText !== undefined && spPrMatch)
+      drawingXml = patchBodyPrFlatText(drawingXml, style.flatText)
     out += paragraphXml.slice(cursor, drawing.start) + drawingXml
     cursor = drawing.end
   }

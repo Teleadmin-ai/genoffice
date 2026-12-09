@@ -163,12 +163,16 @@ describe('drawing a Word shape in 3-D', () => {
     expect(textboxBoxStyle(spun, { editorChrome: true })).not.toContain('rotate(')
   })
 
-  it('keeps lines and picture fills on their flat rendering', () => {
+  it('keeps lines, and pictures seen head-on or cut to an outline, flat', () => {
     const scene3d = { cameraPreset: 'perspectiveFront', extrusionEmu: 190500 }
+    const picture = { ...base, fillImageDataUrl: 'data:image/png;base64,AAAA' }
     expect(shape3dRender({ ...base, prst: 'line', scene3d }, 200, 100)).toBeNull()
-    expect(
-      shape3dRender({ ...base, fillImageDataUrl: 'data:image/png;base64,AAAA', scene3d }, 200, 100),
-    ).toBeNull()
+    // head-on, the walls hide behind the picture and the frame maps onto itself
+    expect(shape3dRender({ ...picture, scene3d }, 200, 100)).toBeNull()
+    // turned, it would be drawn in 3-D, but the outline's clip would cut its walls
+    const turned = { cameraPreset: 'isometricLeftDown', extrusionEmu: 190500 }
+    expect(shape3dRender({ ...picture, scene3d: turned }, 200, 100)).not.toBeNull()
+    expect(shape3dRender({ ...picture, prst: 'ellipse', scene3d: turned }, 200, 100)).toBeNull()
     expect(textboxBoxStyle({ ...base, scene3d: undefined })).not.toContain('border-image')
   })
 

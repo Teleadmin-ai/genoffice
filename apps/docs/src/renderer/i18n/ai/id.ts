@@ -192,6 +192,7 @@ export const id = {
   aiCmdToBody: '{count} item daftar dikembalikan menjadi teks isi',
   aiCmdImages: '{count} gambar diperbarui',
   aiCmdToc: 'Daftar isi disisipkan ({count} entri)',
+  aiCmdShapes3d: '3-D diperbarui pada {count} bentuk',
   aiCmdSkipped: ' ({count} blok terlindungi dilewati)',
   aiStarterMindMap: 'Buat peta pikiran dari dokumen ini',
   aiMindMapBtn: 'Peta Pikiran AI',

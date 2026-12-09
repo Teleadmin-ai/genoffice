@@ -45,6 +45,7 @@ const NAME_KEYS: Partial<Record<UndoName, StringKey>> = {
   'format-change-case': 'ribbonChangeCase',
   'clear-formatting': 'ribbonClearFormatting',
   'text-effects-preset': 'ribbonTextEffects',
+  'shape-3d': 'ribbonShape3d',
   bullets: 'ribbonBullets',
   numbering: 'ribbonNumbering',
   'list-preset': 'ribbonMultilevel',

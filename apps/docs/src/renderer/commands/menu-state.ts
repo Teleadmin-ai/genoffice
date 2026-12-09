@@ -307,6 +307,7 @@ const EDITS: ReadonlySet<CommandId> = new Set([
   'picture-position',
   'picture-graphics-fill',
   'shape-text-direction',
+  'shape-3d',
   'arrange-order',
   'arrange-align',
   'arrange-group',

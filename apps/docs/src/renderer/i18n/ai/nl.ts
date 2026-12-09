@@ -196,6 +196,7 @@ export const nl = {
   aiCmdToBody: '{count} lijstitem(s) teruggezet naar platte tekst',
   aiCmdImages: '{count} afbeelding(en) bijgewerkt',
   aiCmdToc: 'Inhoudsopgave ingevoegd ({count} vermeldingen)',
+  aiCmdShapes3d: '3D van {count} vorm(en) bijgewerkt',
   aiCmdSkipped: ' ({count} beveiligde blok(ken) overgeslagen)',
   aiStarterMindMap: 'Maak een mindmap van dit document',
   aiMindMapBtn: 'AI-mindmap',

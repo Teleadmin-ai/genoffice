@@ -199,6 +199,7 @@ export const de = {
   aiCmdToBody: '{count} Listenelement(e) in Fließtext zurückverwandelt',
   aiCmdImages: '{count} Bild(er) aktualisiert',
   aiCmdToc: 'Inhaltsverzeichnis eingefügt ({count} Einträge)',
+  aiCmdShapes3d: '3D von {count} Form(en) aktualisiert',
   aiCmdSkipped: ' ({count} geschützte Blöcke übersprungen)',
   aiStarterMindMap: 'Mindmap zu diesem Dokument erstellen',
   aiMindMapBtn: 'KI-Mindmap',

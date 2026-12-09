@@ -2551,10 +2551,6 @@ export interface TextboxParaDisplay extends ParaFormat {
 }
 
 /**
- * Display model of an anchored textbox. Text edits are patched back into the
- * original XML via patchTextboxParas; everything else saves byte-identical.
- */
-/**
  * DrawingML 3-D of a Word shape (wps:spPr a:scene3d + a:sp3d), the same model
  * Slides draws (pptx-render Scene3DProps). Colors are hex without '#'.
  */
@@ -2585,8 +2581,20 @@ export interface TextboxScene3D {
   bevelBottom?: { wEmu: number; hEmu: number; preset: string }
   /** a:sp3d contourW + a:contourClr */
   contour?: { wEmu: number; color: string }
+  /** wps:bodyPr a:flatTx: Keep text flat, the text stays out of the 3-D rotation */
+  flatText?: true
+  /**
+   * Some of it comes from the theme effect style the shape refers to
+   * (wps:style a:effectRef), not from its own wps:spPr: a change has to write
+   * the whole 3-D into the shape, and taking it off has to say so explicitly.
+   */
+  themed?: true
 }
 
+/**
+ * Display model of an anchored textbox. Text edits are patched back into the
+ * original XML via patchTextboxParas; everything else saves byte-identical.
+ */
 export interface TextboxDisplay {
   /** hex without '#' */
   fill?: string
@@ -2746,11 +2754,17 @@ export interface TextboxDisplay {
   /** rotation in degrees clockwise (a:xfrm rot / 60000) */
   rotDeg?: number
   /**
-   * The shape's own a:scene3d + a:sp3d (3-D rotation, depth, bevel, material,
-   * lighting), display-only: the save path patches the drawing XML in place,
-   * so the file keeps its 3-D markup as written.
+   * Format Shape > 3-D Format and 3-D Rotation: the shape's a:scene3d + a:sp3d
+   * (camera, light rig, depth, bevels, material, contour), its theme effect
+   * style's where it has none of its own. The save rewrites only the parts that
+   * changed (shape3dPatchOf), so untouched 3-D markup keeps its bytes.
    */
   scene3d?: TextboxScene3D
+  /**
+   * The theme effect style the shape refers to is 3-D: taking the 3-D off has
+   * to write a flat scene into the shape, or the style's would show again.
+   */
+  themeEffect3d?: true
   /** border width in CSS px (a:ln w) */
   borderWidthPx?: number
   /** dashed/dotted border (a:prstDash) */

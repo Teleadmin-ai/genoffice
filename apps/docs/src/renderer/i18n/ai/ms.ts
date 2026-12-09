@@ -193,6 +193,7 @@ export const ms = {
   aiCmdToBody: '{count} item senarai dikembalikan kepada teks isi',
   aiCmdImages: '{count} imej dikemas kini',
   aiCmdToc: 'Jadual kandungan disisipkan ({count} entri)',
+  aiCmdShapes3d: '3-D dikemas kini pada {count} bentuk',
   aiCmdSkipped: ' ({count} blok dilindungi dilangkau)',
   aiStarterMindMap: 'Jana peta minda dokumen ini',
   aiMindMapBtn: 'Peta Minda AI',

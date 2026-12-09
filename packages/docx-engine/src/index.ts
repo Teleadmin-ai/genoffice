@@ -535,6 +535,14 @@ export {
 } from './char-class'
 export * from './table-width-thresholds'
 export {
+  applyShape3dPatch,
+  has3dPatch,
+  patchBodyPrFlatText,
+  patchSpPr3d,
+  shape3dPatchOf,
+  type Shape3dPatch,
+} from './shape-3d'
+export {
   docxAsTemplate,
   templateAsDocx,
   templateThumbnail,

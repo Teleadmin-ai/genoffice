@@ -27,7 +27,9 @@ import {
   type CellTextsPatch,
   patchDrawingExtent,
   patchTextboxSizes,
+  has3dPatch,
   patchShapeStyles,
+  shape3dPatchOf,
   type ShapeStylePatch,
   type RelSize,
   type TextboxSizePatch,
@@ -2903,6 +2905,13 @@ export function pmDocToSavePlan(inputDoc: PmNode, originalBlocks: Block[]): Save
               toggleFlipV: !!genBox.flipV,
               borderWidthPx: genBox.borderWidthPx ?? undefined,
               vert: genBox.vert ?? null,
+              // a new shape has no 3-D in its generated XML: write all of it
+              ...(genBox.scene3d
+                ? {
+                    shape3d: shape3dPatchOf(undefined, genBox.scene3d),
+                    ...(genBox.scene3d.flatText ? { flatText: true } : {}),
+                  }
+                : {}),
             },
           ])
         }
@@ -3797,6 +3806,13 @@ function textboxStylesPatch(node: PmNode, original: Block): (ShapeStylePatch | n
         : undefined
     const vert =
       (box.vert ?? null) !== (initial[index].vert ?? null) ? (box.vert ?? null) : undefined
+    // Format Shape > 3-D: only the parts that changed are written
+    const shape3d = shape3dPatchOf(initial[index].scene3d, box.scene3d)
+    const has3d = has3dPatch(shape3d)
+    const flatText =
+      !!box.scene3d?.flatText !== !!initial[index].scene3d?.flatText
+        ? !!box.scene3d?.flatText
+        : undefined
     if (
       fillHex === undefined &&
       borderHex === undefined &&
@@ -3804,7 +3820,9 @@ function textboxStylesPatch(node: PmNode, original: Block): (ShapeStylePatch | n
       !toggleFlipH &&
       !toggleFlipV &&
       borderWidthPx === undefined &&
-      vert === undefined
+      vert === undefined &&
+      !has3d &&
+      flatText === undefined
     )
       return null
     changed = true
@@ -3816,6 +3834,8 @@ function textboxStylesPatch(node: PmNode, original: Block): (ShapeStylePatch | n
       toggleFlipV,
       borderWidthPx,
       vert,
+      ...(has3d ? { shape3d, shape3dOverTheme: !!initial[index].themeEffect3d } : {}),
+      ...(flatText !== undefined ? { flatText } : {}),
       drawingIndex: initial[index].drawingIndex,
     }
   })

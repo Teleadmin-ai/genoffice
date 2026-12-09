@@ -195,6 +195,7 @@ export const pl = {
   aiCmdToBody: 'Przywrócono elementów listy do tekstu podstawowego: {count}',
   aiCmdImages: 'Zaktualizowano obrazów: {count}',
   aiCmdToc: 'Wstawiono spis treści (pozycji: {count})',
+  aiCmdShapes3d: 'Zaktualizowano efekty 3-W (kształty: {count})',
   aiCmdSkipped: ' (pominięto chronione bloki: {count})',
   aiStarterMindMap: 'Wygeneruj mapę myśli tego dokumentu',
   aiMindMapBtn: 'Mapa myśli AI',

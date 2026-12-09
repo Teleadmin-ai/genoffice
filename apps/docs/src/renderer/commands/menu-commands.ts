@@ -13,6 +13,7 @@ import {
 import { selectedShapeSize } from '../editor/shape-size'
 import { applyTextFxPreset } from '../editor/text-fx'
 import { setSelectedBoxDirection, textboxDirectionOf } from '../editor/textbox-direction'
+import { selectedShape3d, setSelectedShape3d, shape3dEditOf } from '../editor/shape-3d-edit'
 import {
   autoCropSelectedPicture,
   selectedPictureAlt,
@@ -318,6 +319,7 @@ export interface CommandHost {
       | 'saveStyleSet'
       | 'reduceFileSize'
       | 'sizePosition'
+      | 'shape3d'
       | 'recipients'
       | 'filterRecipients'
       | 'findRecipient'
@@ -2440,6 +2442,15 @@ export const MENU_COMMAND_HANDLERS: Record<ActionCommandId, Handler> = {
   'shape-text-direction': inserting((editor, payload) => {
     const vert = textboxDirectionOf(payload)
     if (vert !== undefined) setSelectedBoxDirection(editor, vert)
+  }),
+  // payload: JSON of the 3-D parts to set (Shape3dPatch keys, null takes one off) and flatText
+  'shape-3d': inserting((editor, payload) => {
+    const edit = shape3dEditOf(payload)
+    if (edit) setSelectedShape3d(editor, edit)
+  }),
+  // Format Shape's 3-D Format and 3-D Rotation, on the selected shape
+  'shape-3d-options': inserting((editor, _payload, host) => {
+    if (selectedShape3d(editor)) host.openDialog('shape3d')
   }),
   // payload: front, forward, backward or back
   'arrange-order': inserting((editor, step) => {

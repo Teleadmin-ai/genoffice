@@ -34,7 +34,7 @@ import {
   shapePaths,
   shapeTextInsetsPx,
 } from './shape-svg'
-import { boxTurnDeg, shape3dCss, shape3dRender } from './shape-3d'
+import { boxTurnDeg, mirror3, mul3, shape3dCss, shape3dRender, warpCss } from './shape-3d'
 import {
   pictureLayerDecls,
   runPictureCropDecls,
@@ -2500,7 +2500,21 @@ export function textboxBoxStyle(
   // Format Shape > 3-D: the shaded faces replace the flat geometry; a camera
   // that only turns the shape in its plane adds to its rotation instead
   const shape3d = shape3dRender(box, boxW, boxH)
-  const fx3dCss = shape3d?.extrusion ? shape3dCss(shape3d.extrusion, boxW, boxH) : null
+  // a picture box without text is turned over whole (below); under 3-D that
+  // mirror goes into the box's map, so the faces undo it as well
+  const flipsWholeBox =
+    (box.flipH || box.flipV) &&
+    !isStraightLineKind(box.prst) &&
+    !!box.fillImageDataUrl &&
+    box.paras.length === 0
+  const warp = shape3d?.warp
+    ? flipsWholeBox
+      ? mul3(shape3d.warp, mirror3(!!box.flipH, !!box.flipV, boxW, boxH))
+      : shape3d.warp
+    : undefined
+  const fx3dCss = shape3d?.extrusion ? shape3dCss(shape3d.extrusion, boxW, boxH, warp) : null
+  // the face's map, once its faces could be drawn through it
+  const warpTransform = warp && fx3dCss ? warpCss(warp, boxW, boxH) : ''
   const rotDeg = boxTurnDeg(box)
   // a translucent solid fill rides along as an 8-digit hex (svg and css alike)
   const baseFill = shape3d?.tintedFill ?? box.fill
@@ -2525,7 +2539,7 @@ export function textboxBoxStyle(
   // as in Word. A picture can only turn over with its whole box, so a picture
   // box without text is mirrored whole. A straight line's flips pick its ends
   const flipped = (box.flipH || box.flipV) && !isStraightLineKind(box.prst)
-  const flipsWhole = flipped && !!box.fillImageDataUrl && box.paras.length === 0
+  const flipsWhole = flipsWholeBox
   const mirror = flipped && !flipsWhole ? { h: box.flipH, v: box.flipV } : undefined
   const geomCss =
     picClip || fx3dCss
@@ -2565,8 +2579,10 @@ export function textboxBoxStyle(
   // selection handles turn with the box; the box itself stays unturned there
   const transforms = [
     rotDeg && !opts?.editorChrome ? `rotate(${rotDeg}deg)` : '',
-    flipsWhole && box.flipH ? 'scaleX(-1)' : '',
-    flipsWhole && box.flipV ? 'scaleY(-1)' : '',
+    // under 3-D the face's map carries the mirror
+    warpTransform,
+    flipsWhole && !warpTransform && box.flipH ? 'scaleX(-1)' : '',
+    flipsWhole && !warpTransform && box.flipV ? 'scaleY(-1)' : '',
   ]
   // the float slot normally lives on the box; in the editor's chrome the
   // rotator mirrors it and the box goes static inside (see textboxFloatPlacement)

@@ -193,6 +193,7 @@ export const vi = {
   aiCmdToBody: 'Đã chuyển đổi {count} mục danh sách trở lại thành văn bản nội dung',
   aiCmdImages: 'Đã cập nhật {count} hình ảnh',
   aiCmdToc: 'Đã chèn mục lục ({count} mục)',
+  aiCmdShapes3d: 'Đã cập nhật 3D cho {count} hình',
   aiCmdSkipped: ' (đã bỏ qua {count} khối được bảo vệ)',
   aiStarterMindMap: 'Tạo bản đồ tư duy cho tài liệu này',
   aiMindMapBtn: 'Bản đồ tư duy AI',

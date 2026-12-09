@@ -197,6 +197,7 @@ export const pt = {
   aiCmdToBody: '{count} item(ns) de lista convertido(s) de volta em texto normal',
   aiCmdImages: '{count} imagem(ns) atualizada(s)',
   aiCmdToc: 'Sumário inserido ({count} entradas)',
+  aiCmdShapes3d: '3D atualizado em {count} forma(s)',
   aiCmdSkipped: ' ({count} bloco(s) protegido(s) ignorado(s))',
   aiStarterMindMap: 'Gerar um mapa mental deste documento',
   aiMindMapBtn: 'Mapa mental IA',

@@ -190,6 +190,7 @@ export const ko = {
   aiCmdToBody: '목록 항목 {count}개를 본문으로 되돌렸습니다',
   aiCmdImages: '이미지 {count}장을 업데이트했습니다',
   aiCmdToc: '목차를 삽입했습니다({count}개 항목)',
+  aiCmdShapes3d: '도형 {count}개의 3차원 효과를 업데이트했습니다',
   aiCmdSkipped: ' (보호된 블록 {count}개 건너뜀)',
   aiStarterMindMap: '이 문서의 마인드맵 생성',
   aiMindMapBtn: 'AI 마인드맵',

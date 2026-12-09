@@ -194,6 +194,7 @@ export const ja = {
   aiCmdToBody: '{count} 個のリスト項目を本文に戻しました',
   aiCmdImages: '{count} 枚の画像を更新しました',
   aiCmdToc: '目次を挿入しました({count} 項目)',
+  aiCmdShapes3d: '{count} 個の図形の 3-D を更新しました',
   aiCmdSkipped: '({count} 個の保護されたブロックをスキップ)',
   aiStarterMindMap: 'このドキュメントのマインドマップを生成',
   aiMindMapBtn: 'AI マインドマップ',

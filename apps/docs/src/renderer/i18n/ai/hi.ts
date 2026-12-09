@@ -192,6 +192,7 @@ export const hi = {
   aiCmdToBody: '{count} सूची आइटम मुख्य टेक्स्ट में वापस बदले गए',
   aiCmdImages: '{count} चित्र अपडेट किए गए',
   aiCmdToc: 'विषय-सूची सम्मिलित की गई ({count} प्रविष्टियाँ)',
+  aiCmdShapes3d: '{count} आकृति(यों) का 3-D अपडेट किया गया',
   aiCmdSkipped: ' ({count} सुरक्षित ब्लॉक छोड़े गए)',
   aiStarterMindMap: 'इस दस्तावेज़ का माइंड मैप बनाएँ',
   aiMindMapBtn: 'AI माइंड मैप',
